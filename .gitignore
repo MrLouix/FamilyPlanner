@@ -1,0 +1,33 @@
+# Android/Gradle specific ignore file
+.gradle/
+.idea/
+*.iml
+.DS_Store
+/build
+/captures
+/local.properties
+.externalNativeBuild
+.cxx
+build/
+.gradle/
+# Build files
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+# Log files
+*.log
+# OS X/Linux/Windows junk
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN
+# Built files
+/out
+# Local configuration
+local.properties
+# Google Services — contient des identifiants sensibles, ne jamais committer
+google-services.json
+app/google-services.json

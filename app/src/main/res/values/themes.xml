@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Thème de base Android pour FamilyPlanner.
+        L'application utilise Compose Material 3 (FamilyPlannerTheme),
+        ce thème XML est uniquement nécessaire pour le démarrage de l'activité
+        et l'affichage de la barre de statut système.
+    -->
+    <style name="Theme.FamilyPlanner" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Couleur primaire de la barre de statut (sync avec FamilyBlue Compose) -->
+        <item name="android:statusBarColor">#1565C0</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
