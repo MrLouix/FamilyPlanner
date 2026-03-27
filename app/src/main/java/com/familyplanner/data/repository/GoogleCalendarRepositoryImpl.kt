@@ -7,7 +7,7 @@ import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.util.DateTime
 import com.google.api.services.calendar.Calendar
 import com.google.api.services.calendar.model.AclRule
-import com.google.api.services.calendar.model.AclRuleScope
+import com.google.api.services.calendar.model.AclRule.Scope
 import com.google.api.services.calendar.model.Event
 import com.google.api.services.calendar.model.Event.ExtendedProperties
 import com.google.api.services.calendar.model.EventDateTime
@@ -459,7 +459,7 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
         executeWithRetry {
             val aclRule = AclRule().apply {
                 this.role = role
-                scope = AclRuleScope().apply {
+                scope = Scope().apply {
                     type  = "user"
                     value = googleEmail
                 }

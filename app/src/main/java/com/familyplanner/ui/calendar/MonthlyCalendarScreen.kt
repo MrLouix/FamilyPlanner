@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -320,13 +322,16 @@ fun DayCell(
                 if (day.date != null) {
                     onDateTap(day.date)
                 }
-            },
+            }
+            .then(
+                if (isSelected) {
+                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+                } else {
+                    Modifier
+                }
+            ),
         color = cellBackgroundColor,
-        shape = MaterialTheme.shapes.small,
-        border = androidx.compose.material3.Stroke(
-            width = if (isSelected) 2.dp else 0.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-        )
+        shape = MaterialTheme.shapes.small
     ) {
         Column(
             modifier = Modifier
@@ -621,13 +626,3 @@ fun formatMonthYear(yearMonth: YearMonth): String {
     )
     return "$monthName ${yearMonth.year}"
 }
-
-// =============================================================================
-// Extension pour afficher Border/Stroke dans Surface
-// =============================================================================
-
-/**
- * Classe pour représenter un stroke/border Material 3.
- * (Support simplifié pour les besoins de la sélection)
- */
-class Stroke(val width: androidx.compose.ui.unit.Dp, val color: androidx.compose.ui.graphics.Color)

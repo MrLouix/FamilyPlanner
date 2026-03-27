@@ -94,7 +94,12 @@ class AuthService @Inject constructor() {
         } catch (e: UserRecoverableAuthException) {
             // Le scope n'a pas encore été accordé → l'utilisateur doit consentir
             Log.i(TAG, "getCalendarAccessToken: consentement requis pour $email → $e")
-            GetTokenResult.NeedsPermission(e.intent)
+            val recoveryIntent = e.intent
+            if (recoveryIntent != null) {
+                GetTokenResult.NeedsPermission(recoveryIntent)
+            } else {
+                GetTokenResult.Error("Consentement requis mais aucun Intent fourni", e)
+            }
         } catch (e: GoogleAuthException) {
             // Erreur permanente (compte supprimé, token révoqué, etc.)
             Log.e(TAG, "getCalendarAccessToken: GoogleAuthException pour $email", e)
