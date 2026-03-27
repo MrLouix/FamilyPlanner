@@ -28,6 +28,3 @@ $RECYCLE.BIN
 /out
 # Local configuration
 local.properties
-# Google Services — contient des identifiants sensibles, ne jamais committer
-google-services.json
-app/google-services.json

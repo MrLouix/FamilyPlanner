@@ -182,7 +182,7 @@ class ConfigRepositoryImpl @Inject constructor(
     // CRUD — User
     // -----------------------------------------------------------------------
 
-    override suspend fun saveUser(user: com.familyplanner.data.model.AppUser) =
+    override suspend fun saveUser(user: com.familyplanner.data.model.AppUser) {
         withContext(Dispatchers.IO) {
             val calId = getOrFindConfigCalendarId()
                 ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
@@ -210,12 +210,15 @@ class ConfigRepositoryImpl @Inject constructor(
             )
             Log.d(TAG, "saveUser: ${user.displayName} (${user.userId}) sauvegardé")
         }
+    }
 
-    override suspend fun deleteUser(userId: String) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId() ?: return@withContext
-        findEventByTypeAndId(calId, TYPE_USER_DEF, userId)?.let { eventId ->
-            calendarService.events().delete(calId, eventId).execute()
-            Log.d(TAG, "deleteUser: $userId supprimé")
+    override suspend fun deleteUser(userId: String) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId() ?: return@withContext
+            findEventByTypeAndId(calId, TYPE_USER_DEF, userId)?.let { eventId ->
+                calendarService.events().delete(calId, eventId).execute()
+                Log.d(TAG, "deleteUser: $userId supprimé")
+            }
         }
     }
 
@@ -223,38 +226,42 @@ class ConfigRepositoryImpl @Inject constructor(
     // CRUD — CalendarDef
     // -----------------------------------------------------------------------
 
-    override suspend fun saveCalendarDef(calendar: AppCalendar) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId()
-            ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
+    override suspend fun saveCalendarDef(calendar: AppCalendar) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId()
+                ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
 
-        findEventByTypeAndId(calId, TYPE_CALENDAR_DEF, calendar.calendarId)?.let { existingId ->
-            calendarService.events().delete(calId, existingId).execute()
+            findEventByTypeAndId(calId, TYPE_CALENDAR_DEF, calendar.calendarId)?.let { existingId ->
+                calendarService.events().delete(calId, existingId).execute()
+            }
+
+            val data = JSONObject().apply {
+                put("type",             TYPE_CALENDAR_DEF)
+                put("calendarId",       calendar.calendarId)
+                put("name",             calendar.name)
+                put("color",            calendar.color)
+                put("googleCalendarId", calendar.googleCalendarId)
+                put("ownerId",          calendar.ownerId)
+            }
+
+            insertConfigEvent(
+                calId   = calId,
+                fpType  = TYPE_CALENDAR_DEF,
+                id      = calendar.calendarId,
+                summary = "CAL: ${calendar.name}",
+                data    = data
+            )
+            Log.d(TAG, "saveCalendarDef: ${calendar.name} (${calendar.calendarId}) sauvegardé")
         }
-
-        val data = JSONObject().apply {
-            put("type",             TYPE_CALENDAR_DEF)
-            put("calendarId",       calendar.calendarId)
-            put("name",             calendar.name)
-            put("color",            calendar.color)
-            put("googleCalendarId", calendar.googleCalendarId)
-            put("ownerId",          calendar.ownerId)
-        }
-
-        insertConfigEvent(
-            calId   = calId,
-            fpType  = TYPE_CALENDAR_DEF,
-            id      = calendar.calendarId,
-            summary = "CAL: ${calendar.name}",
-            data    = data
-        )
-        Log.d(TAG, "saveCalendarDef: ${calendar.name} (${calendar.calendarId}) sauvegardé")
     }
 
-    override suspend fun deleteCalendarDef(calendarId: String) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId() ?: return@withContext
-        findEventByTypeAndId(calId, TYPE_CALENDAR_DEF, calendarId)?.let { eventId ->
-            calendarService.events().delete(calId, eventId).execute()
-            Log.d(TAG, "deleteCalendarDef: $calendarId supprimé")
+    override suspend fun deleteCalendarDef(calendarId: String) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId() ?: return@withContext
+            findEventByTypeAndId(calId, TYPE_CALENDAR_DEF, calendarId)?.let { eventId ->
+                calendarService.events().delete(calId, eventId).execute()
+                Log.d(TAG, "deleteCalendarDef: $calendarId supprimé")
+            }
         }
     }
 
@@ -262,39 +269,43 @@ class ConfigRepositoryImpl @Inject constructor(
     // CRUD — EventType
     // -----------------------------------------------------------------------
 
-    override suspend fun saveEventType(eventType: EventType) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId()
-            ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
+    override suspend fun saveEventType(eventType: EventType) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId()
+                ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
 
-        findEventByTypeAndId(calId, TYPE_EVENT_TYPE_DEF, eventType.typeId)?.let { existingId ->
-            calendarService.events().delete(calId, existingId).execute()
+            findEventByTypeAndId(calId, TYPE_EVENT_TYPE_DEF, eventType.typeId)?.let { existingId ->
+                calendarService.events().delete(calId, existingId).execute()
+            }
+
+            val data = JSONObject().apply {
+                put("type",     TYPE_EVENT_TYPE_DEF)
+                put("typeId",   eventType.typeId)
+                put("label",    eventType.label)
+                put("color",    eventType.color)
+                put("category", eventType.category.name)
+                put("ownerId",  eventType.ownerId)
+                put("active",   eventType.active)
+            }
+
+            insertConfigEvent(
+                calId   = calId,
+                fpType  = TYPE_EVENT_TYPE_DEF,
+                id      = eventType.typeId,
+                summary = "TYPE: ${eventType.label}",
+                data    = data
+            )
+            Log.d(TAG, "saveEventType: ${eventType.label} (${eventType.typeId}) sauvegardé")
         }
-
-        val data = JSONObject().apply {
-            put("type",     TYPE_EVENT_TYPE_DEF)
-            put("typeId",   eventType.typeId)
-            put("label",    eventType.label)
-            put("color",    eventType.color)
-            put("category", eventType.category.name)
-            put("ownerId",  eventType.ownerId)
-            put("active",   eventType.active)
-        }
-
-        insertConfigEvent(
-            calId   = calId,
-            fpType  = TYPE_EVENT_TYPE_DEF,
-            id      = eventType.typeId,
-            summary = "TYPE: ${eventType.label}",
-            data    = data
-        )
-        Log.d(TAG, "saveEventType: ${eventType.label} (${eventType.typeId}) sauvegardé")
     }
 
-    override suspend fun deleteEventType(typeId: String) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId() ?: return@withContext
-        findEventByTypeAndId(calId, TYPE_EVENT_TYPE_DEF, typeId)?.let { eventId ->
-            calendarService.events().delete(calId, eventId).execute()
-            Log.d(TAG, "deleteEventType: $typeId supprimé")
+    override suspend fun deleteEventType(typeId: String) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId() ?: return@withContext
+            findEventByTypeAndId(calId, TYPE_EVENT_TYPE_DEF, typeId)?.let { eventId ->
+                calendarService.events().delete(calId, eventId).execute()
+                Log.d(TAG, "deleteEventType: $typeId supprimé")
+            }
         }
     }
 
@@ -302,33 +313,35 @@ class ConfigRepositoryImpl @Inject constructor(
     // CRUD — AclRule
     // -----------------------------------------------------------------------
 
-    override suspend fun saveAclRule(rule: AclRule) = withContext(Dispatchers.IO) {
-        val calId = getOrFindConfigCalendarId()
-            ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
+    override suspend fun saveAclRule(rule: AclRule) {
+        withContext(Dispatchers.IO) {
+            val calId = getOrFindConfigCalendarId()
+                ?: throw IllegalStateException("FamilyPlanner_Config introuvable")
 
-        val compositeId = "${rule.calendarId}:${rule.userId}"
-        findEventByTypeAndId(calId, TYPE_ACL_RULE, compositeId)?.let { existingId ->
-            calendarService.events().delete(calId, existingId).execute()
+            val compositeId = "${rule.calendarId}:${rule.userId}"
+            findEventByTypeAndId(calId, TYPE_ACL_RULE, compositeId)?.let { existingId ->
+                calendarService.events().delete(calId, existingId).execute()
+            }
+
+            val data = JSONObject().apply {
+                put("type",       TYPE_ACL_RULE)
+                put("calendarId", rule.calendarId)
+                put("userId",     rule.userId)
+                put("role",       rule.role.name)
+            }
+
+            insertConfigEvent(
+                calId   = calId,
+                fpType  = TYPE_ACL_RULE,
+                id      = compositeId,
+                summary = "ACL: ${rule.calendarId}→${rule.userId}",
+                data    = data
+            )
+            Log.d(TAG, "saveAclRule: ${rule.calendarId}→${rule.userId} (${rule.role}) sauvegardé")
         }
-
-        val data = JSONObject().apply {
-            put("type",       TYPE_ACL_RULE)
-            put("calendarId", rule.calendarId)
-            put("userId",     rule.userId)
-            put("role",       rule.role.name)
-        }
-
-        insertConfigEvent(
-            calId   = calId,
-            fpType  = TYPE_ACL_RULE,
-            id      = compositeId,
-            summary = "ACL: ${rule.calendarId}→${rule.userId}",
-            data    = data
-        )
-        Log.d(TAG, "saveAclRule: ${rule.calendarId}→${rule.userId} (${rule.role}) sauvegardé")
     }
 
-    override suspend fun deleteAclRule(calendarId: String, userId: String) =
+    override suspend fun deleteAclRule(calendarId: String, userId: String) {
         withContext(Dispatchers.IO) {
             val calId = getOrFindConfigCalendarId() ?: return@withContext
             val compositeId = "$calendarId:$userId"
@@ -337,6 +350,7 @@ class ConfigRepositoryImpl @Inject constructor(
                 Log.d(TAG, "deleteAclRule: $compositeId supprimé")
             }
         }
+    }
 
     // -----------------------------------------------------------------------
     // setConfigCalendarId (injection directe après création)

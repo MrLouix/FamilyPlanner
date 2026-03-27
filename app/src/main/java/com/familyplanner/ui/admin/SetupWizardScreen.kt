@@ -585,7 +585,7 @@ private fun StepEventTypes(
                 itemsIndexed(eventTypes) { idx, et ->
                     ListItem(
                         headlineContent    = { Text(et.label) },
-                        supportingContent  = { Text(categoryLabel(et.category)) },
+                        supportingContent  = { Text(com.familyplanner.ui.admin.categoryLabel(et.category)) },
                         leadingContent     = { ColorDot(et.color) },
                         trailingContent    = {
                             IconButton(onClick = { onRemove(idx) }) {
@@ -900,7 +900,7 @@ private fun CategoryDropdown(
         onExpandedChange = { expanded = it }
     ) {
         OutlinedTextField(
-            value         = categoryLabel(selected),
+            value         = com.familyplanner.ui.admin.categoryLabel(selected),
             onValueChange = {},
             readOnly      = true,
             label         = { Text("Catégorie") },
@@ -913,7 +913,7 @@ private fun CategoryDropdown(
         ) {
             EventCategory.values().forEach { cat ->
                 DropdownMenuItem(
-                    text    = { Text(categoryLabel(cat)) },
+                    text    = { Text(com.familyplanner.ui.admin.categoryLabel(cat)) },
                     onClick = {
                         onSelected(cat)
                         expanded = false
@@ -965,13 +965,6 @@ private fun RoleDropdown(
 // =============================================================================
 // Helpers de labels
 // =============================================================================
-
-private fun categoryLabel(category: EventCategory): String = when (category) {
-    EventCategory.WORK    -> "Travail"
-    EventCategory.LEAVE   -> "Congé"
-    EventCategory.HOLIDAY -> "Jour férié"
-    EventCategory.CUSTOM  -> "Personnalisé"
-}
 
 private fun roleLabel(role: AclRole): String = when (role) {
     AclRole.READER -> "Lecteur (lecture seule)"

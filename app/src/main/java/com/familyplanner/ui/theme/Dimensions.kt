@@ -1,6 +1,7 @@
 package com.familyplanner.ui.theme
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Constantes de dimensions pour FamilyPlanner.
