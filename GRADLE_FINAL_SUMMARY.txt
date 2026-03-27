@@ -20,6 +20,7 @@
    • compileOptions.sourceCompatibility  = JavaVersion.VERSION_17
    • compileOptions.targetCompatibility  = JavaVersion.VERSION_17
    • kotlinOptions.jvmTarget             = "17"
+   • kotlinOptions.freeCompilerArgs     = ["-Xjvm-default=all-compatibility"]
 
 ✅ 4. Dépendances Déclarées
    
@@ -128,7 +129,7 @@ Avant de lancer Android Studio, assure-toi de:
 
 FamilyPlanner est maintenant complètement configuré pour Android Studio.
 
-Configuration Gradle:     ✅ Complete
+Configuration Gradle:     ✅ Complete (Gradle 9.3.1 + AGP 9.3.1)
 Dépendances:             ✅ Vérifiées
 Plugins:                 ✅ Configurés
 Java 17:                 ✅ Synchronisé
@@ -140,4 +141,5 @@ le développement! 🎉
 
 
 ─────────────────────────────────────────────────────────────────────────────
-Généré: 2026-03-19 13:35:00 UTC+1
+Généré: 2026-03-27 21:00:00 UTC+1
+Mise à jour pour Gradle 9.3.1 par OpenClaw Assistant
