@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,7 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.model.AppUser
 
 /**
@@ -91,6 +92,7 @@ fun AuthScreen(
     ) {
         AnimatedContent(
             targetState = authState,
+            modifier = Modifier.safeDrawingPadding(),   // écran sans Scaffold : insets gérés ici
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "auth_state_transition"
         ) { state ->

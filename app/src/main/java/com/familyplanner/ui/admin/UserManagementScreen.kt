@@ -20,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
@@ -63,7 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.model.AclRole
 import com.familyplanner.data.model.AppUser
 import kotlinx.coroutines.launch
@@ -300,7 +300,7 @@ private fun UserListItem(
                 if (user.isAdmin) {
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        Icons.Default.AdminPanelSettings,
+                        Icons.Default.Settings,
                         contentDescription = "Administrateur",
                         tint     = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)

@@ -1,30 +1,41 @@
-# Android/Gradle specific ignore file
+# Gradle / Kotlin
 .gradle/
+.kotlin/
+build/
+
+# Android Studio / IntelliJ
 .idea/
 *.iml
-.DS_Store
-/build
 /captures
-/local.properties
-.externalNativeBuild
-.cxx
-build/
-.gradle/
-# Build files
+.externalNativeBuild/
+.cxx/
+
+# Configuration locale (chemin du SDK, WEB_CLIENT_ID)
+local.properties
+
+# Secrets et signature : ne jamais versionner
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Artefacts de build
 *.apk
-*.ap_
 *.aab
+*.ap_
 *.dex
 *.class
-# Log files
+/out/
+
+# Logs
 *.log
-# OS X/Linux/Windows junk
+
+# Fichiers système
 .DS_Store
 Thumbs.db
 ehthumbs.db
 desktop.ini
-$RECYCLE.BIN
-# Built files
-/out
-# Local configuration
-local.properties
+$RECYCLE.BIN/
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json

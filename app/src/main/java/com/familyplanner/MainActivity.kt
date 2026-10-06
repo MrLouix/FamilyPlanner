@@ -3,6 +3,7 @@ package com.familyplanner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
     private val navigationViewModel: NavigationViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Bord à bord sur toutes les versions (imposé par Android à partir de targetSdk 35)
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         setContent {

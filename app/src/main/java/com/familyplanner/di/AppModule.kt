@@ -1,12 +1,13 @@
 package com.familyplanner.di
 
 import android.util.Log
+import com.familyplanner.BuildConfig
 import com.familyplanner.data.repository.ConfigRepository
 import com.familyplanner.data.repository.ConfigRepositoryImpl
 import com.familyplanner.data.repository.GoogleCalendarRepository
 import com.familyplanner.data.repository.GoogleCalendarRepositoryImpl
 import com.familyplanner.data.repository.TokenRefreshCallback
-import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport
+import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.calendar.Calendar
 import dagger.Binds
@@ -67,7 +68,6 @@ class DelegatingTokenRefreshCallback @Inject constructor() : TokenRefreshCallbac
 /**
  * Qualifier Hilt pour injecter le Web Client ID OAuth2 de Google.
  *
- * À remplacer par la valeur réelle issue de google-services.json.
  * Le Web Client ID ressemble à : "XXXXXXX.apps.googleusercontent.com"
  */
 @Qualifier
@@ -115,7 +115,10 @@ object AppModule {
     fun provideGoogleCalendarService(
         bearerTokenInitializer: BearerTokenInitializer
     ): Calendar {
-        val httpTransport = GoogleNetHttpTransport.newTrustedTransport()
+        // NetHttpTransport utilise le magasin de certificats d'Android.
+        // Ne pas utiliser GoogleNetHttpTransport.newTrustedTransport() : déprécié, et il plante
+        // sur Android (« KeyStore JKS not found »).
+        val httpTransport = NetHttpTransport()
         val jsonFactory   = GsonFactory.getDefaultInstance()
 
         return Calendar.Builder(
@@ -132,26 +135,19 @@ object AppModule {
     // -----------------------------------------------------------------------
 
     /**
-     * Web Client ID OAuth2 depuis google-services.json.
+     * Web Client ID OAuth2, injecté à la compilation depuis `local.properties` :
      *
-     * ⚠️ CONFIGURATION REQUISE avant de compiler :
-     *    1. Ouvre ton fichier `app/google-services.json`
-     *    2. Trouve l'entrée : `client[].oauth_client[]` avec `"client_type": 3`
-     *    3. Copie la valeur de `"client_id"` (format : XXXXXXXX.apps.googleusercontent.com)
-     *    4. Remplace la chaîne ci-dessous par cette valeur.
+     * ```
+     * WEB_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
+     * ```
      *
-     * Exemple :
-     *    return "123456789-abcdef.apps.googleusercontent.com"
-     *
-     * Sans cette valeur correcte, l'authentification Google échouera au démarrage.
+     * Valeur à récupérer dans la console Google Cloud → APIs & Services → Credentials →
+     * client OAuth de type « Web application » (voir README). Si elle est absente, le build
+     * affiche un avertissement et la connexion Google échoue.
      */
     @Provides
     @WebClientId
-    fun provideWebClientId(): String {
-        // TODO: Remplace cette valeur par ton Web Client ID OAuth2 depuis google-services.json
-        // Voir : console.cloud.google.com → APIs & Services → Credentials → OAuth 2.0 Client IDs
-        return "REMPLACER_PAR_TON_WEB_CLIENT_ID.apps.googleusercontent.com"
-    }
+    fun provideWebClientId(): String = BuildConfig.WEB_CLIENT_ID
 }
 
 // ---------------------------------------------------------------------------

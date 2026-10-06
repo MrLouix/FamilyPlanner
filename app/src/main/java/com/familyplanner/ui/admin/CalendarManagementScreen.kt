@@ -17,9 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,7 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.model.AppCalendar
 import kotlinx.coroutines.launch
 
@@ -170,7 +170,7 @@ fun CalendarManagementScreen(
                     horizontalAlignment   = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        Icons.Default.CalendarMonth,
+                        Icons.Default.DateRange,
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -325,7 +325,7 @@ private fun CalendarListItem(
             Row {
                 IconButton(onClick = onRename) {
                     Icon(
-                        Icons.Default.DriveFileRenameOutline,
+                        Icons.Default.Edit,
                         "Renommer",
                         tint = MaterialTheme.colorScheme.primary
                     )

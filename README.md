@@ -1,151 +1,97 @@
 # FamilyPlanner
 
-**FamilyPlanner** est une application Android native permettant de gérer et partager des agendas familiaux ou professionnels en s'appuyant exclusivement sur **Google Calendar API v3**. Aucune base de données ou serveur backend n'est requis : tout est stocké et synchronisé via les agendas Google.
+Application Android pour partager, en famille, des calendriers où l'on indique pour chaque jour un
+**type de journée** (« Télétravail », « Congé », « Matin travail »…) avec une note facultative.
 
-## Fonctionnalités principales
+Il n'y a ni serveur ni base de données : tout est stocké dans des agendas **Google Calendar**, que
+les membres peuvent aussi consulter dans Google Agenda.
 
-*   **Serverless :** Toutes les données (utilisateurs, calendriers, événements) sont stockées dans Google Calendar.
-*   **Gestion des rôles (ACL) :** Système de permissions basé sur des rôles (reader, writer, admin).
-*   **Configuration centralisée :** Un agenda dédié (`FamilyPlanner_Config`) gère la logique métier sans polluer la vue calendrier de l'utilisateur.
-*   **Jetpack Compose :** Interface utilisateur moderne, rapide et réactive.
-*   **Authentification sécurisée :** Utilisation de l'API *Google Credential Manager* (recommandation Google 2024+).
+> **Statut : en refonte.** La spécification de référence est
+> [docs/FamilyPlanner_v3.md](docs/FamilyPlanner_v3.md). Le code actuel suit encore l'ancienne
+> spécification : premier lancement, droits, feuille du jour et opérations par lot doivent être
+> réécrits (voir la spec, §15 à §17).
 
-## Stack Technique
+## Principes
 
-*   **Langage :** Kotlin
-*   **Architecture :** MVVM + Repository pattern
-*   **UI :** Jetpack Compose & Material 3
-*   **Injection de dépendances :** Hilt
-*   **API :** Google Calendar REST v3
-*   **Asynchrone :** Kotlin Coroutines & Flow
+- **Robustesse avant polyvalence** : peu de fonctionnalités, mais fiables. Ce qui n'est pas dans
+  la spec est hors périmètre.
+- **Google Calendar est la seule source de vérité.** Le cache local sert uniquement à l'affichage
+  hors ligne (lecture seule).
+- **Les droits sont les partages Google** : l'application ne peut pas accorder plus que Google.
+- Distribution en **APK** pour la famille (pas de Play Store).
 
----
+## Stack
 
-## ⚙️ Configuration requise avant de compiler
+Kotlin · Jetpack Compose + Material 3 · MVVM + Repository · Hilt (KSP) · Coroutines/Flow ·
+Navigation Compose · Credential Manager + AuthorizationClient · client Java Google Calendar v3 ·
+kotlinx.serialization · DataStore.
 
-> **Ces deux étapes sont obligatoires.** Sans elles, l'application ne compilera pas ou plantera au démarrage.
+Build : AGP 9.4 (Kotlin intégré), Gradle 9.8, Kotlin 2.4. Les versions sont centralisées dans
+[gradle/libs.versions.toml](gradle/libs.versions.toml). Les choix sont justifiés dans la spec, §13.1.
 
-### Étape 1 — Créer le projet Google Cloud et obtenir `google-services.json`
+## Prérequis
 
-1. Rends-toi sur [console.cloud.google.com](https://console.cloud.google.com)
-2. Crée un nouveau projet (ou utilise un existant)
-3. Active l'**API Google Calendar** :
-   - Menu → *APIs & Services* → *Library* → recherche "Google Calendar API" → *Enable*
-4. Crée des identifiants OAuth 2.0 :
-   - Menu → *APIs & Services* → *Credentials* → *Create Credentials* → *OAuth client ID*
-   - Sélectionne **Android** pour l'app mobile (nécessite le SHA-1 de ton keystore)
-   - Sélectionne également **Web application** — c'est ce Client ID dont tu auras besoin à l'étape suivante
-5. Télécharge le fichier `google-services.json` :
-   - Menu → *Project Settings* → onglet *Your apps* → icône Android → *Download google-services.json*
-6. Place ce fichier dans le dossier **`app/`** du projet :
-   ```
-   FamilyPlanner/
-   └── app/
-       └── google-services.json   ← ici
-   ```
+| Outil | Version |
+|---|---|
+| Android Studio | Version récente compatible avec AGP 9.4 |
+| JDK | 17 ou plus (le JDK embarqué d'Android Studio convient) |
+| Android SDK | Plateforme 37 (compileSdk). Gradle l'installe automatiquement si les licences SDK sont acceptées. |
+| Appareil | Android 8.0 (API 26) ou plus, avec les services Google Play |
 
-> ⚠️ Le fichier `google-services.json` est dans `.gitignore`. Ne le committe pas : il contient des identifiants sensibles.
+## Configuration Google Cloud (une seule fois)
 
----
-
-### Étape 2 — Configurer le Web Client ID dans `AppModule.kt`
-
-Le Web Client ID OAuth2 est utilisé par le *Google Credential Manager* pour l'authentification.
-
-1. Ouvre `app/google-services.json`
-2. Cherche la section `oauth_client` avec `"client_type": 3` :
-   ```json
-   "oauth_client": [
-     {
-       "client_id": "123456789-abcdef.apps.googleusercontent.com",
-       "client_type": 3
-     }
-   ]
-   ```
-3. Copie la valeur de `"client_id"`
-4. Ouvre le fichier :
-   ```
-   app/src/main/java/com/familyplanner/di/AppModule.kt
-   ```
-5. Remplace la ligne `return "REMPLACER_PAR_TON_WEB_CLIENT_ID.apps.googleusercontent.com"` par ta valeur :
-   ```kotlin
-   return "123456789-abcdef.apps.googleusercontent.com"
-   ```
-
----
-
-## 🔨 Compiler et lancer le projet
-
-### Prérequis
-
-| Outil | Version minimale |
-|-------|-----------------|
-| Android Studio | Hedgehog (2023.1.1) ou plus récent |
-| JDK | 17 |
-| SDK Android | API 26 (Android 8.0) minimum |
-| Gradle | 8.x (géré automatiquement) |
-
-### Étapes
-
-1. **Cloner le dépôt**
+1. Dans la [console Google Cloud](https://console.cloud.google.com), créer un projet et activer
+   **Google Calendar API**.
+2. **Écran de consentement OAuth** : type *Externe*, ajouter le scope
+   `https://www.googleapis.com/auth/calendar`, puis passer le statut de publication à
+   **En production** sans demander de vérification.
+   - Chaque membre verra une fois l'écran « Application non validée » (lien *Paramètres avancés*
+     puis *Continuer*). Limite : 100 utilisateurs.
+   - Le mode *Test* est à éviter : les autorisations peuvent y expirer au bout de 7 jours.
+3. **Identifiants → client OAuth « Android »** : nom de package `com.familyplanner` et empreinte
+   SHA-1 de la clé de signature. Créer un client pour la clé debug et un pour la clé release.
    ```bash
-   git clone <url-du-repo>
-   cd FamilyPlanner
+   # Empreinte de la clé debug
+   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
    ```
+4. **Identifiants → client OAuth « Application Web »** : son *Client ID* est le `WEB_CLIENT_ID`
+   attendu par l'application.
 
-2. **Effectuer les deux étapes de configuration** (voir ci-dessus)
+> Signez toujours l'APK release avec **la même clé**, conservée en lieu sûr hors du dépôt.
+> Sans elle, la connexion Google échoue et les mises à jour ne s'installent plus.
 
-3. **Ouvrir dans Android Studio**
-   - *File* → *Open* → sélectionner le dossier `FamilyPlanner/`
+## Configuration locale
 
-4. **Synchroniser Gradle**
-   - Android Studio propose automatiquement la sync ; cliquer *Sync Now*
-   - Ou : *File* → *Sync Project with Gradle Files*
+Créer (ou compléter) `local.properties` à la racine. Ce fichier n'est jamais versionné.
 
-5. **Lancer l'application**
-   - Connecter un appareil physique (Android 8.0+) ou lancer un émulateur
-   - Cliquer ▶ *Run 'app'*
-
-### Build en ligne de commande
-
-```bash
-# Debug
-./gradlew assembleDebug
-
-# Release (nécessite un keystore configuré)
-./gradlew assembleRelease
+```properties
+sdk.dir=C:/Users/<vous>/AppData/Local/Android/Sdk
+WEB_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
 ```
 
----
+Sans `WEB_CLIENT_ID`, le build réussit avec un avertissement, mais la connexion Google échoue.
 
-## 🏗️ Structure du projet
+## Compiler et tester
+
+```bash
+./gradlew assembleDebug        # APK debug : app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest    # tests unitaires
+```
+
+La signature release n'est pas encore configurée.
+
+## Structure
 
 ```
 app/src/main/java/com/familyplanner/
-├── FamilyPlannerApplication.kt   # Point d'entrée Hilt
-├── MainActivity.kt               # Activité principale unique
-├── data/
-│   ├── cache/                    # Cache local (JSON, fichiers)
-│   ├── model/                    # Data classes (AppUser, AppEvent…)
-│   └── repository/               # Interfaces + implémentations
-├── di/
-│   └── AppModule.kt              # ⚠️ Configurer le Web Client ID ici
-├── navigation/                   # NavGraph, Routes, NavigationViewModel
-└── ui/
-    ├── admin/                    # Écrans admin + SetupWizard
-    ├── auth/                     # Écran de connexion Google
-    ├── calendar/                 # Calendrier mensuel
-    ├── event/                    # Détail et édition d'événement
-    ├── summary/                  # Résumé hebdomadaire (stub)
-    └── theme/                    # Thème Material 3
+├── data/          # modèles, repositories (Google Calendar, config, auth), cache
+├── di/            # modules Hilt, gestion du token d'accès
+├── navigation/    # graphe de navigation
+└── ui/            # écrans Compose : auth, calendar, event, summary, admin, theme
+docs/
+└── FamilyPlanner_v3.md   # spécification fonctionnelle et technique
 ```
-
----
-
-## 📄 Spécifications
-
-Le détail complet de l'architecture, du modèle de données et des flux d'authentification est disponible dans le fichier [`FamilyPlanner.md`](../FamilyPlanner.md).
 
 ## Licence
 
-Ce projet est sous licence MIT. Libre d'utilisation et de modification pour un usage personnel.
+MIT. Voir [LICENSE](LICENSE).

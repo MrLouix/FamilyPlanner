@@ -1,0 +1,12 @@
+# Fins de ligne normalisées dans le dépôt
+* text=auto
+
+# Scripts : fins de ligne imposées quel que soit l'OS
+gradlew text eol=lf
+*.sh    text eol=lf
+*.bat   text eol=crlf
+
+# Binaires
+*.jar  binary
+*.png  binary
+*.webp binary

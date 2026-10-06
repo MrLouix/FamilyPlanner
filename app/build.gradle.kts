@@ -1,28 +1,42 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.kapt)
-    alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+// Web Client ID OAuth2 : lu dans local.properties (non versionné), jamais écrit en dur dans le code.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val webClientId: String = localProperties.getProperty("WEB_CLIENT_ID").orEmpty()
+if (webClientId.isBlank()) {
+    logger.warn("WEB_CLIENT_ID absent de local.properties : la connexion Google échouera (voir README).")
 }
 
 android {
     namespace = "com.familyplanner"
-    compileSdk = 35
+    // compileSdk 37 exigé par les bibliothèques AndroidX actuelles ; targetSdk reste à 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.familyplanner"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
     }
 
     buildTypes {
         release {
+            // R8 désactivé volontairement : le client Google API repose sur la réflexion,
+            // et des règles de conservation incomplètes provoquent des crashs à l'exécution.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -30,62 +44,69 @@ android {
             )
         }
     }
+
+    // La cible JVM de Kotlin suit targetCompatibility (Kotlin intégré à AGP 9)
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs = ["-Xjvm-default=all-compatibility"]
-    }
-    buildFeatures {
-        compose = true
-        viewBinding = false
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.4"
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            // Fichiers de licence en double dans les dépendances du client Google API
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/INDEX.LIST"
+            )
+        }
     }
 }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+
+    // Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    
+    implementation(libs.androidx.material.icons.core)
+    debugImplementation(libs.androidx.ui.tooling)
+
     // Navigation
     implementation(libs.androidx.navigation.compose)
-    
+
     // Hilt
     implementation(libs.hilt.android)
-    kapt(libs.hilt.android.compiler)
-    implementation(libs.androidx.hilt.navigation.compose)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
-    // Auth & Google Services
+    // Authentification Google (Credential Manager + AuthorizationClient)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     implementation(libs.play.services.auth)
-    implementation(libs.play.services.base)
 
-    // Google Calendar
-    implementation(libs.google.api.services.calendar)
+    // API Google Calendar
     implementation(libs.google.api.client.android)
+    implementation(libs.google.api.services.calendar)
 
-    // Coroutines
+    // Coroutines, sérialisation, préférences locales
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
-
-    // Lifecycle
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

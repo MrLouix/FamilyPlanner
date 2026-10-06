@@ -14,11 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Label
-import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 /**
  * AdminScreen — Tableau de bord principal de l'interface d'administration.
@@ -163,7 +163,7 @@ fun AdminScreen(
 
                 // Tuile Utilisateurs
                 AdminSectionCard(
-                    icon        = Icons.Default.People,
+                    icon        = Icons.Default.Person,
                     title       = "Utilisateurs",
                     description = "Ajouter, supprimer et gérer les rôles",
                     badge       = uiState.config?.users?.size?.let { "$it membre(s)" },
@@ -172,7 +172,7 @@ fun AdminScreen(
 
                 // Tuile Calendriers
                 AdminSectionCard(
-                    icon        = Icons.Default.CalendarMonth,
+                    icon        = Icons.Default.DateRange,
                     title       = "Calendriers",
                     description = "Renommer et supprimer les agendas applicatifs",
                     badge       = uiState.config?.calendars?.size?.let { "$it agenda(s)" },
@@ -181,7 +181,7 @@ fun AdminScreen(
 
                 // Tuile Types de journée
                 AdminSectionCard(
-                    icon        = Icons.Default.Label,
+                    icon        = Icons.AutoMirrored.Filled.List,
                     title       = "Types de journée",
                     description = "Créer, modifier et supprimer les types d'événements",
                     badge       = uiState.config?.eventTypes?.count { it.active }?.let { "$it type(s) actif(s)" },
@@ -190,7 +190,7 @@ fun AdminScreen(
 
                 // Tuile Jours fériés
                 AdminSectionCard(
-                    icon        = Icons.Default.DateRange,
+                    icon        = Icons.Default.Star,
                     title       = "Jours fériés",
                     description = "Gérer les jours fériés dans FamilyPlanner_Holidays",
                     badge       = uiState.holidays.size.let { "$it jour(s) férié(s)" },
@@ -293,7 +293,7 @@ private fun AdminSectionCard(
 
             // Chevron droit
             Icon(
-                imageVector        = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                imageVector        = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint               = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier           = Modifier.size(20.dp)
