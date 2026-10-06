@@ -9,7 +9,8 @@ les membres peuvent aussi consulter dans Google Agenda.
 > **Statut : en refonte.** La spécification de référence est
 > [docs/FamilyPlanner_v3.md](docs/FamilyPlanner_v3.md). Le code actuel suit encore l'ancienne
 > spécification : premier lancement, droits, feuille du jour et opérations par lot doivent être
-> réécrits (voir la spec, §15 à §17).
+> réécrits. Voir l'[état d'avancement](docs/ETAT_AVANCEMENT.md) et le
+> [plan de vérification](docs/PLAN_VERIFICATION.md).
 
 ## Principes
 
@@ -40,32 +41,112 @@ Build : AGP 9.4 (Kotlin intégré), Gradle 9.8, Kotlin 2.4. Les versions sont ce
 
 ## Configuration Google Cloud (une seule fois)
 
-1. Dans la [console Google Cloud](https://console.cloud.google.com), créer un projet et activer
-   **Google Calendar API**.
-2. **Écran de consentement OAuth** : type *Externe*, ajouter le scope
-   `https://www.googleapis.com/auth/calendar`, puis passer le statut de publication à
-   **En production** sans demander de vérification.
-   - Chaque membre verra une fois l'écran « Application non validée » (lien *Paramètres avancés*
-     puis *Continuer*). Limite : 100 utilisateurs.
-   - Le mode *Test* est à éviter : les autorisations peuvent y expirer au bout de 7 jours.
-3. **Identifiants → client OAuth « Android »** : nom de package `com.familyplanner` et empreinte
-   SHA-1 de la clé de signature. Créer un client pour la clé debug et un pour la clé release.
-   ```bash
-   # Empreinte de la clé debug
-   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
-   ```
-4. **Identifiants → client OAuth « Application Web »** : son *Client ID* est le `WEB_CLIENT_ID`
-   attendu par l'application.
+L'application appelle directement l'API Google Calendar au nom de chaque membre. Google exige
+qu'elle soit déclarée dans un projet Google Cloud : ce projet n'héberge rien et n'est pas facturé.
+Le développeur le configure une seule fois pour toute la famille ; les membres n'ont rien à faire.
+
+### Comment les pièces s'emboîtent
+
+```
+Téléphone                                   Google
+1. Credential Manager ── Web Client ID ───▶ « Qui es-tu ? » (vérifie package + SHA-1)
+                      ◀── jeton d'identité (email)
+2. AuthorizationClient ── scope calendar ─▶ écran de consentement
+                      ◀── access token
+3. API Calendar ──────── Bearer token ────▶ lecture/écriture des agendas
+```
+
+| Élément de la console | Rôle |
+|---|---|
+| API Calendar activée | Autorise le projet à appeler l'API. |
+| Écran de consentement | Ce que voit le membre : « FamilyPlanner veut accéder à votre agenda ». |
+| Client OAuth Android | Prouve que la demande vient bien de cet APK (package + clé de signature). |
+| Client OAuth Web | Destinataire du jeton d'identité ; exigé par Credential Manager. |
+
+### 1. Projet et API
+
+1. Dans la [console Google Cloud](https://console.cloud.google.com), sélecteur de projet →
+   **Nouveau projet** (par exemple « FamilyPlanner »).
+2. **API et services → Bibliothèque** → « Google Calendar API » → **Activer**.
+
+### 2. Écran de consentement
+
+Dans **Google Auth Platform** (anciennement « Écran de consentement OAuth ») :
+
+- **Branding** : nom de l'application, e-mail d'assistance, e-mail du développeur.
+- **Audience** : type **Externe** (« Interne » est réservé aux organisations Google Workspace),
+  puis **Publier l'application** pour passer en **En production**.
+- **Accès aux données** : ajouter le scope `https://www.googleapis.com/auth/calendar`.
+
+Ne **pas** demander la vérification Google : elle exige politique de confidentialité, domaine et
+vidéo de démonstration, ce qui est disproportionné pour une famille. Sans vérification :
+
+- chaque membre voit une fois « Google n'a pas validé cette application » : cliquer sur
+  *Paramètres avancés* puis *Accéder à FamilyPlanner (non sécurisé)* ;
+- 100 utilisateurs au maximum.
+
+Le mode *Test* est à éviter : chaque membre doit y être inscrit comme utilisateur test, et les
+autorisations expirent au bout de 7 jours.
+
+### 3. Client OAuth « Android »
+
+**Identifiants** (ou **Google Auth Platform → Clients**) → **Créer un ID client OAuth** → type
+**Android** :
+
+- **Nom du package** : `com.familyplanner` (le `applicationId` de
+  [app/build.gradle.kts](app/build.gradle.kts)).
+- **Empreinte SHA-1** de la clé qui signe l'APK. Google refuse la connexion si l'APK est signé par
+  une autre clé.
+
+```bash
+./gradlew signingReport   # relever la ligne SHA1 de la variante debug
+```
+
+Ou avec `keytool` (fourni avec le JDK, par exemple dans
+`C:\Program Files\Android\Android Studio\jbr\bin\`) :
+
+```powershell
+keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android
+```
+
+Il faut un client Android **par clé** :
+
+- **debug** : la clé est propre à chaque poste. Développer sur un autre PC impose un client
+  supplémentaire avec son SHA-1.
+- **release** : la clé des APK distribués. La signature release n'étant pas encore configurée, seul
+  le client debug est nécessaire pour l'instant.
+
+### 4. Client OAuth « Application Web »
+
+Même menu, type **Application Web**. Donner un nom et ne rien renseigner d'autre (ni origines, ni
+URI de redirection). Copier l'**ID client** (`….apps.googleusercontent.com`) : c'est le
+`WEB_CLIENT_ID` de la [configuration locale](#configuration-locale). Le code secret est inutile et
+ne doit pas être copié dans le projet.
+
+Ce client « Web » ne correspond à aucun serveur : Credential Manager exige un `serverClientId`,
+qui est le destinataire du jeton d'identité.
+
+> Les clients Android et Web doivent appartenir **au même projet**.
 
 > Signez toujours l'APK release avec **la même clé**, conservée en lieu sûr hors du dépôt.
 > Sans elle, la connexion Google échoue et les mises à jour ne s'installent plus.
+
+### Erreurs fréquentes
+
+| Symptôme | Cause probable |
+|---|---|
+| « Developer console is not set up correctly » (28444) ou `DEVELOPER_ERROR` | SHA-1 ou package non enregistré, ou `WEB_CLIENT_ID` issu d'un autre projet. |
+| La connexion marche en debug mais pas avec l'APK distribué | SHA-1 de la clé release non enregistré. |
+| « Accès bloqué » / `403 access_denied` à la connexion | Projet resté en mode *Test*, membre absent des utilisateurs test. |
+| Erreur 403 sur les appels Calendar | API Calendar non activée dans ce projet. |
+| Erreur juste après la création d'un client | Délai de propagation : patienter quelques minutes. |
 
 ## Configuration locale
 
 Créer (ou compléter) `local.properties` à la racine. Ce fichier n'est jamais versionné.
 
 ```properties
-sdk.dir=C:/Users/<vous>/AppData/Local/Android/Sdk
+sdk.dir=C\:/Users/<vous>/AppData/Local/Android/Sdk
 WEB_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
 ```
 
@@ -89,7 +170,9 @@ app/src/main/java/com/familyplanner/
 ├── navigation/    # graphe de navigation
 └── ui/            # écrans Compose : auth, calendar, event, summary, admin, theme
 docs/
-└── FamilyPlanner_v3.md   # spécification fonctionnelle et technique
+├── FamilyPlanner_v3.md    # spécification fonctionnelle et technique
+├── ETAT_AVANCEMENT.md     # état du code, défauts connus (B01…B28)
+└── PLAN_VERIFICATION.md   # plan de vérification et de debug
 ```
 
 ## Licence
