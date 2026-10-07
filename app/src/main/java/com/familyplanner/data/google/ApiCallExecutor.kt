@@ -60,7 +60,7 @@ class ApiCallExecutor(
                     delay(wait)
                 }
                 else -> {
-                    log("$label : échec ${error.kind} ${error.httpCode ?: ""} ${error.reason.orEmpty()}")
+                    log("$label : échec ${error.kind} ${error.httpCode ?: ""} ${error.reason.orEmpty()} ${error.detail.orEmpty()}")
                     return@withPermit ApiResult.Err(error)
                 }
             }

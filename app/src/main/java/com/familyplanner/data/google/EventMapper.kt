@@ -102,6 +102,21 @@ object EventMapper {
     }
 
     // ---------------------------------------------------------------------------------------
+    // Collections envoyées au client Google
+    // ---------------------------------------------------------------------------------------
+
+    // Le client Google copie les événements par réflexion (`clone()` avant chaque envoi) : il doit
+    // pouvoir instancier chaque collection. Les collections immuables de Kotlin (`emptyList()`,
+    // `mapOf` à un élément) le font échouer avant toute requête : on n'utilise que des
+    // collections Java mutables.
+
+    /** Aucun rappel : pas de notification parasite (§4.2). */
+    private fun noReminders() = Event.Reminders().setUseDefault(false).setOverrides(ArrayList())
+
+    private fun privateProperties(values: Map<String, String>) =
+        Event.ExtendedProperties().setPrivate(LinkedHashMap(values))
+
+    // ---------------------------------------------------------------------------------------
     // Saisies du jour (§4.2)
     // ---------------------------------------------------------------------------------------
 
@@ -119,9 +134,9 @@ object EventMapper {
             .setSummary(label)
             .setDescription(note.take(NOTE_MAX_LENGTH))
             .setTransparency("transparent")
-            .setReminders(Event.Reminders().setUseDefault(false).setOverrides(emptyList()))
+            .setReminders(noReminders())
             .setExtendedProperties(
-                Event.ExtendedProperties().setPrivate(
+                privateProperties(
                     mapOf(
                         K_APP to APP, K_ENTRY to ENTRY_DAY, K_VERSION to VERSION,
                         "typeId" to typeId, "updatedBy" to userId
@@ -174,9 +189,9 @@ object EventMapper {
             .setEnd(end)
             .setSummary(holiday.label)
             .setTransparency("transparent")
-            .setReminders(Event.Reminders().setUseDefault(false).setOverrides(emptyList()))
+            .setReminders(noReminders())
             .setExtendedProperties(
-                Event.ExtendedProperties().setPrivate(
+                privateProperties(
                     mapOf(K_APP to APP, K_ENTRY to ENTRY_HOLIDAY, K_VERSION to VERSION)
                 )
             )
@@ -229,9 +244,9 @@ object EventMapper {
             .setEnd(end)
             .setSummary(title)
             .setTransparency("transparent")
-            .setReminders(Event.Reminders().setUseDefault(false).setOverrides(emptyList()))
+            .setReminders(noReminders())
             .setExtendedProperties(
-                Event.ExtendedProperties().setPrivate(
+                privateProperties(
                     mapOf(K_APP to APP, K_ENTRY to entry, K_VERSION to VERSION) + fields
                 )
             )
