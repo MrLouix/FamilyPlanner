@@ -1,5 +1,6 @@
 package com.familyplanner.ui.calendar
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -34,6 +37,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -76,6 +80,8 @@ fun MonthlyCalendarScreen(
     val status by viewModel.status.collectAsState()
     val months by viewModel.months.collectAsState()
     val cleared by dayViewModel.cleared.collectAsState()
+    val selection by viewModel.selection.collectAsState()
+    val batch by viewModel.batch.collectAsState()
     val context = ctx ?: return LoadingBox()
 
     val baseMonth = remember { YearMonth.now() }
@@ -109,10 +115,40 @@ fun MonthlyCalendarScreen(
         }
     }
 
+    // Sortie de la multi-sélection par le geste retour (§9.3)
+    BackHandler(enabled = selection.active) { viewModel.exitSelection() }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selection.active) {
+                MultiDayActionBar(batch, selection.dates.size, context.writableCalendars, context.config.eventTypes, viewModel)
+            }
+        },
         topBar = {
-            TopAppBar(
+            if (selection.active) {
+                // Mode visible : la barre d'outils change d'aspect.
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    navigationIcon = {
+                        IconButton(onClick = viewModel::exitSelection) { Icon(Icons.Default.Close, "Quitter la sélection") }
+                    },
+                    title = {
+                        Column {
+                            Text("${selection.dates.size} jour(s) sélectionné(s)", style = MaterialTheme.typography.titleMedium)
+                            Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
+                        }
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
+                        }
+                    }
+                )
+            } else TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
@@ -126,6 +162,9 @@ fun MonthlyCalendarScreen(
                 },
                 actions = {
                     TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }) { Text("Auj.") }
+                    if (context.writableCalendars.isNotEmpty() && !context.offline) {
+                        IconButton(onClick = { viewModel.enterSelection() }) { Icon(Icons.Default.CheckCircle, "Multi-sélection") }
+                    }
                     IconButton(onClick = onOpenSummary) { Icon(Icons.Default.DateRange, "7 prochains jours") }
                     if (context.session.isAdmin) IconButton(onClick = onOpenAdmin) { Icon(Icons.Default.Settings, "Administration") }
                     Box {
@@ -176,16 +215,24 @@ fun MonthlyCalendarScreen(
                         config = context.config,
                         calendars = context.visibleCalendars,
                         dataFor = ::dataFor,
-                        selected = emptySet(),
+                        selected = selection.dates,
                         today = today,
-                        onTap = { dayViewModel.open(it) },
-                        onLongPress = { dayViewModel.open(it) }
+                        onTap = { if (selection.active) viewModel.toggle(it) else dayViewModel.open(it) },
+                        onLongPress = {
+                            when {
+                                selection.active -> viewModel.selectRangeTo(it)
+                                context.writableCalendars.isNotEmpty() && !context.offline -> viewModel.enterSelection(it)
+                                else -> dayViewModel.open(it)
+                            }
+                        }
                     )
                 }
             }
-            CalendarLegend(context.visibleCalendars)
+            if (!selection.active) CalendarLegend(context.visibleCalendars)
         }
     }
+
+    BatchDialogs(batch, viewModel)
 
     val openDate = dayViewModel.state.collectAsState().value.date
     if (openDate != null) {
