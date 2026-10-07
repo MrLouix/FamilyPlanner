@@ -6,11 +6,12 @@ Application Android pour partager, en famille, des calendriers où l'on indique 
 Il n'y a ni serveur ni base de données : tout est stocké dans des agendas **Google Calendar**, que
 les membres peuvent aussi consulter dans Google Agenda.
 
-> **Statut : en refonte.** La spécification de référence est
-> [docs/FamilyPlanner_v3.md](docs/FamilyPlanner_v3.md). Le code actuel suit encore l'ancienne
-> spécification : premier lancement, droits, feuille du jour et opérations par lot doivent être
-> réécrits. Voir l'[état d'avancement](docs/ETAT_AVANCEMENT.md) et le
-> [plan de vérification](docs/PLAN_VERIFICATION.md).
+> **Statut : prototype v3.** Le code a été réécrit selon la spécification
+> [docs/FamilyPlanner_v3.md](docs/FamilyPlanner_v3.md), dans l'ordre de réécriture du
+> [plan de vérification](docs/PLAN_VERIFICATION.md) : modèle et exécuteur d'appels, Créer /
+> Rejoindre et session, feuille du jour, multi-sélection, administration, récapitulatif et hors
+> ligne. Il compile, ses tests unitaires et la lint passent. Les scénarios du §14.2 restent à jouer
+> sur deux appareils. [L'état d'avancement](docs/ETAT_AVANCEMENT.md) décrit l'ancien code.
 
 ## Principes
 
