@@ -44,7 +44,8 @@ pas) · **autre** (comportement imprévu) · **non joué**.
 - **Nouveau défaut B29 : jours du mois précédent inversés.** La première ligne d'octobre 2026
   affiche 30, 29, 28 au lieu de 28, 29, 30 (`buildCalendarDays`, `MonthlyCalendarScreen.kt:579-580`
   : `minusDays(startDayOfWeek - 1 - i)` au lieu de `minusDays(i - 1)`). Or cette fonction est
-  listée comme réutilisable pour la v3.
+  listée comme réutilisable pour la v3. **Corrigé le 2026-10-08**, avec le test
+  `BuildCalendarDaysTest` (48 mois, dont un février bissextile).
 - **Pas de bouton « mois suivant »** : la barre d'outils n'a que « mois précédent » et
   « Aujourd'hui ». Avec un swipe qui ne réagit qu'aux gestes très rapides (B17), les mois futurs
   sont difficiles d'accès.

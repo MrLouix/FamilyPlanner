@@ -94,7 +94,7 @@ Chaque correctif s'accompagne d'un test unitaire quand la logique le permet.
 | Contrôle | Aujourd'hui | Cible en fin de phase |
 |---|---|---|
 | Build | ✅ | ✅ |
-| Tests unitaires | 0 test | Tests de l'étape 6, tous verts |
+| Tests unitaires | 3 tests (`BuildCalendarDaysTest`, B29) | Tests de l'étape 6, tous verts |
 | Lint | ❌ 2 erreurs (`AuthService.kt:130`, `HolidayManagementScreen.kt:366`) | 0 erreur |
 
 - `invalidateToken` : remplacer par `GoogleAuthUtil.clearToken`, qui ne demande pas

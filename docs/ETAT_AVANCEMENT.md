@@ -30,14 +30,14 @@ Sauf mention contraire, les chemins sont relatifs à `app/src/main/java/com/fami
    Les écritures dans Google fonctionnent : B01 est infirmé.
 4. Les écrans de détail et d'édition d'un événement existent mais ne sont jamais affichés (code
    mort). Le récapitulatif sur 7 jours est un écran vide.
-5. Aucun test. La lint échoue (2 erreurs dans le code).
+5. Un seul fichier de tests (grille mensuelle). La lint échoue (2 erreurs dans le code).
 
 ## Chiffres
 
 | Indicateur | Valeur |
 |---|---|
 | Fichiers Kotlin | 33 (≈ 11 600 lignes, dont beaucoup de KDoc) |
-| Tests unitaires / instrumentés | 0 / 0 |
+| Tests unitaires / instrumentés | 3 / 0 (`BuildCalendarDaysTest`) |
 | Avertissements de compilation | 8 (dépréciations) |
 | Lint | 2 erreurs dans le code + 1 dans `local.properties` (corrigée), 17 avertissements |
 | Fonctionnalités de la spec v3 implémentées conformément | Aucune entièrement (voir plus bas) |
@@ -67,7 +67,7 @@ Légende : 🟢 utilisable · 🟠 partiel ou défectueux · 🔴 bloquant · �
 | Récapitulatif 7 jours | `ui/summary/WeekSummaryScreen.kt` | ⚪ | Écran « Fonctionnalité à venir », inaccessible | B24 |
 | Administration | `ui/admin/Admin*`, `*ManagementScreen.kt` | 🟠 | Membres, calendriers, types, jours fériés : interface complète, dépend de la config ; recharge la config à chaque écran | B04, B07, B21 |
 | Thème | `ui/theme/*` | 🟢 | Material 3 clair et sombre, dimensions centralisées | – |
-| Tests | – | ⚪ | Aucun | – |
+| Tests | `app/src/test/` | 🟠 | 3 tests de `buildCalendarDays` | – |
 
 ## Parcours utilisateur
 
@@ -146,7 +146,7 @@ s'il disparaît avec la réécriture v3.
 | B25 | P2 | **Confirmé** | `MonthlyCalendarScreen.kt:190-192` | Bouton de validation de la multi-sélection en `TODO`. | v3 §9.3 |
 | B26 | P2 | **Infirmé** | `di/BearerTokenInitializer.kt:47` | En-tête posé avec `headers["Authorization"] = …`. Il est bien envoyé : tous les appels aboutissent. `headers.authorization = …` reste plus lisible. | Facultatif |
 | B27 | P2 | **Confirmé** (S7) | `GoogleCalendarRepositoryImpl.kt:228-229` | Bornes en minuit UTC. Dans un calendrier en Europe/Paris, la requête d'octobre renvoie la saisie du 1er novembre. Combiné à B01, elle perd celle du 1er octobre. | v3 (filtrer par date) |
-| B29 | P2 | **Confirmé** (S7) | `ui/calendar/MonthlyCalendarScreen.kt:579-580` | `buildCalendarDays` place les jours du mois précédent dans l'ordre inverse (30, 29, 28 au lieu de 28, 29, 30). | Corriger maintenant, avec un test : la fonction est reprise en v3 |
+| B29 | P2 | **Confirmé** (S7) | `ui/calendar/MonthlyCalendarScreen.kt:579-580` | `buildCalendarDays` place les jours du mois précédent dans l'ordre inverse (30, 29, 28 au lieu de 28, 29, 30). | **Corrigé** le 2026-10-08, test `BuildCalendarDaysTest` |
 | B28 | P2 | Certain | `AuthService.kt:130`, `AuthViewModel.kt:368, 434` | API dépréciées (`invalidateToken`, `GoogleIdTokenCredential.id`). La lint signale une erreur. | v3 §7 (`AuthorizationClient`) |
 
 ## Ce qui est réutilisable pour la v3
@@ -159,7 +159,7 @@ s'il disparaît avec la réécriture v3.
   kotlinx.serialization.
 - **Interface** : écrans d'administration et étapes de l'assistant (formulaires, sélecteurs de
   couleur), thème et `Dimensions.kt`.
-- **Grille mensuelle** : `buildCalendarDays` (après correction de B29) et la structure de
+- **Grille mensuelle** : `buildCalendarDays` (B29 corrigé, testé) et la structure de
   `DayCell`.
 
 ## Code à supprimer lors de la réécriture

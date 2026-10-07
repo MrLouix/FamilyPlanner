@@ -573,11 +573,9 @@ fun buildCalendarDays(
     // Déterminer le décalage initial (1 = lundi, 7 = dimanche en ISO-8601)
     val startDayOfWeek = firstDay.dayOfWeek.value // 1 (lun) à 7 (dim)
 
-    // Ajouter les jours du mois précédent
-    val previousMonth = yearMonth.minusMonths(1)
-    val lastDayPreviousMonth = previousMonth.atEndOfMonth()
+    // Ajouter les jours du mois précédent, du plus ancien au plus récent
     for (i in (startDayOfWeek - 1) downTo 1) {
-        val date = lastDayPreviousMonth.minusDays((startDayOfWeek - 1 - i).toLong())
+        val date = firstDay.minusDays(i.toLong())
         days.add(
             CalendarDay(
                 date = date,
