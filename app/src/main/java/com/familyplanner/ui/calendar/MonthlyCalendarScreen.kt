@@ -1,628 +1,302 @@
 package com.familyplanner.ui.calendar
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.familyplanner.data.model.AppEvent
-import com.familyplanner.data.model.EventType
-import java.time.DayOfWeek
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.familyplanner.data.model.AppCalendar
+import com.familyplanner.data.planning.MonthData
+import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.LoadingBox
+import com.familyplanner.ui.common.OfflineBanner
+import com.familyplanner.ui.day.DaySheet
+import com.familyplanner.ui.day.DaySheetViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
-import java.util.Locale
 
-/**
- * MonthlyCalendarScreen — Affichage mensuel avec grille 7x6 (jours de la semaine × semaines).
- *
- * Fonctionnalités :
- * - Navigation par swipe horizontal (gauche/droite) entre les mois
- * - Toolbar avec le mois/année courant, bouton "Aujourd'hui", mode multi-sélection
- * - Grille de 7 colonnes (lun-dim) affichant les jours du mois avec pastilles d'événements
- * - Mode multi-sélection : sélectionner plusieurs jours pour appliquer des actions
- * - MultiDayActionBar en bas (lors du mode multi-sélection)
- * - Gestion complète des états (Loading, Success, Error) via le ViewModel
- */
+private const val PAGE_COUNT = 2401
+private const val CENTER_PAGE = 1200
+
+/** Vue mensuelle, écran principal (§9.1). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthlyCalendarScreen(
+    onOpenAdmin: () -> Unit,
+    onOpenSummary: () -> Unit,
+    onSignOut: () -> Unit,
     viewModel: MonthlyCalendarViewModel = hiltViewModel(),
-    onEventTap: (AppEvent) -> Unit = {},
-    onEmptyDayTap: (LocalDate) -> Unit = {},
-    onNavigateToAdmin: () -> Unit = {},
-    onNavigateToWeekSummary: () -> Unit = {}
+    dayViewModel: DaySheetViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val currentMonth by viewModel.currentMonth.collectAsState()
+    val ctx by viewModel.context.collectAsState()
+    val status by viewModel.status.collectAsState()
+    val months by viewModel.months.collectAsState()
+    val cleared by dayViewModel.cleared.collectAsState()
+    val selection by viewModel.selection.collectAsState()
+    val batch by viewModel.batch.collectAsState()
+    val context = ctx ?: return LoadingBox()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .navigationBarsPadding()   // la TopAppBar gère déjà la barre d'état
-    ) {
-        // =====================================================================
-        // Toolbar — affichage du mois courant + navigation
-        // =====================================================================
-        TopAppBar(
-            title = {
-                Text(
-                    text = formatMonthYear(currentMonth),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = { viewModel.goToPreviousMonth() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Mois précédent"
-                    )
-                }
-            },
-            actions = {
-                IconButton(onClick = { viewModel.goToToday() }) {
-                    Text(
-                        text = "Aujourd'hui",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
-                IconButton(onClick = { viewModel.toggleMultiSelect() }) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Mode multi-sélection"
-                    )
-                }
-                IconButton(onClick = onNavigateToAdmin) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Administration"
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                actionIconContentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        )
+    val baseMonth = remember { YearMonth.now() }
+    val pagerState = rememberPagerState(initialPage = CENTER_PAGE + (status.month.year * 12 + status.month.monthValue - baseMonth.year * 12 - baseMonth.monthValue)) { PAGE_COUNT }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var showFilter by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
 
-        // =====================================================================
-        // Contenu principal — selon l'état du ViewModel
-        // =====================================================================
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            when (uiState) {
-                is MonthlyCalendarUiState.Loading -> {
-                    LoadingIndicator()
-                }
+    fun monthOf(page: Int): YearMonth = baseMonth.plusMonths((page - CENTER_PAGE).toLong())
+    fun dataFor(date: LocalDate): MonthData? = months[YearMonth.from(date)]
 
-                is MonthlyCalendarUiState.Success -> {
-                    val state = uiState as MonthlyCalendarUiState.Success
-                    CalendarGridContent(
-                        state = state,
-                        currentMonth = currentMonth,
-                        viewModel = viewModel,
-                        onEventTap = onEventTap,
-                        onEmptyDayTap = onEmptyDayTap
-                    )
-                }
+    // Le swipe est géré par le pager : un mois par geste, quelle que soit sa vitesse (B17).
+    LaunchedEffect(pagerState.settledPage) { viewModel.showMonth(monthOf(pagerState.settledPage)) }
+    LifecycleResumeEffect(Unit) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
 
-                is MonthlyCalendarUiState.Error -> {
-                    val error = uiState as MonthlyCalendarUiState.Error
-                    ErrorContent(
-                        message = error.message,
-                        onRetry = { viewModel.refresh() }
-                    )
-                }
-            }
-        }
-
-        // =====================================================================
-        // Action bar multi-sélection (en bas, si mode actif)
-        // =====================================================================
-        if (uiState is MonthlyCalendarUiState.Success) {
-            val state = uiState as MonthlyCalendarUiState.Success
-            if (state.isMultiSelect && state.selectedDates.isNotEmpty()) {
-                MultiDayActionBar(
-                    selectedDatesCount = state.selectedDates.size,
-                    onCancel = { viewModel.clearSelection() },
-                    onConfirm = {
-                        // TODO : Intégrer avec le bottom sheet d'édition
-                    }
-                )
-            }
+    // « Jour effacé – Annuler » pendant 5 secondes (§9.2)
+    LaunchedEffect(cleared) {
+        val day = cleared ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Jour effacé", actionLabel = "Annuler", duration = SnackbarDuration.Indefinite)
+        if (result == SnackbarResult.ActionPerformed) dayViewModel.undoClear() else dayViewModel.consumeCleared()
+    }
+    LaunchedEffect(cleared) {
+        if (cleared != null) {
+            kotlinx.coroutines.delay(5_000)
+            snackbar.currentSnackbarData?.dismiss()
         }
     }
-}
 
-// =============================================================================
-// Composants auxiliaires
-// =============================================================================
+    // Sortie de la multi-sélection par le geste retour (§9.3)
+    BackHandler(enabled = selection.active) { viewModel.exitSelection() }
 
-/**
- * Affichage de la grille mensuelle avec navigation par swipe.
- */
-@Composable
-fun CalendarGridContent(
-    state: MonthlyCalendarUiState.Success,
-    currentMonth: YearMonth,
-    viewModel: MonthlyCalendarViewModel,
-    onEventTap: (AppEvent) -> Unit,
-    onEmptyDayTap: (LocalDate) -> Unit
-) {
-    val dayOfWeekLabels = listOf("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim")
-    val calendarDays = buildCalendarDays(currentMonth, state.eventsByDate)
-
-    // Détection du swipe horizontal pour navigation mois
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, dragAmount ->
-                    change.consume()
-                    when {
-                        dragAmount > 100 -> viewModel.goToPreviousMonth() // Swipe droite
-                        dragAmount < -100 -> viewModel.goToNextMonth()    // Swipe gauche
-                    }
-                }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selection.active) {
+                MultiDayActionBar(batch, selection.dates.size, context.writableCalendars, context.config.eventTypes, viewModel)
             }
-    ) {
-        // En-tête des jours de la semaine (lun-dim)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            dayOfWeekLabels.forEach { day ->
-                Text(
-                    text = day,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        HorizontalDivider()
-
-        // Grille des jours (7 colonnes)
-        // Espacement uniforme de 8.dp pour cohérence visuelle
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(7),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            contentPadding = PaddingValues(0.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(calendarDays) { day ->
-                DayCell(
-                    day = day,
-                    state = state,
-                    isSelected = day.date != null && day.date in state.selectedDates,
-                    isMultiSelectMode = state.isMultiSelect,
-                    onDateTap = { date ->
-                        if (state.isMultiSelect) {
-                            viewModel.toggleDateSelection(date)
-                        } else {
-                            onEmptyDayTap(date)
+        },
+        topBar = {
+            if (selection.active) {
+                // Mode visible : la barre d'outils change d'aspect.
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    navigationIcon = {
+                        IconButton(onClick = viewModel::exitSelection) { Icon(Icons.Default.Close, "Quitter la sélection") }
+                    },
+                    title = {
+                        Column {
+                            Text("${selection.dates.size} jour(s) sélectionné(s)", style = MaterialTheme.typography.titleMedium)
+                            Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.bodySmall)
                         }
                     },
-                    onEventTap = onEventTap
+                    actions = {
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
+                        }
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
+                        }
+                    }
                 )
-            }
-        }
-    }
-}
-
-/**
- * Cellule d'un jour dans la grille.
- *
- * Affichage :
- * - Numéro du jour (ou vide si jour d'un autre mois)
- * - Pastilles colorées pour chaque événement du jour
- * - Fond coloré si sélectionné en mode multi-sélection
- * - Tap ou long-tap selon le contexte
- */
-@Composable
-fun DayCell(
-    day: CalendarDay,
-    state: MonthlyCalendarUiState.Success,
-    isSelected: Boolean,
-    isMultiSelectMode: Boolean,
-    onDateTap: (LocalDate) -> Unit,
-    onEventTap: (AppEvent) -> Unit
-) {
-    val cellBackgroundColor = when {
-        isSelected && isMultiSelectMode ->
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-
-        day.date != null && day.date == LocalDate.now() ->
-            MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
-
-        else ->
-            if (day.isCurrentMonth) {
-                MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-            }
-    }
-
-    // Cellule du jour : Surface material 3 avec interaction cliquable
-    // Taille minimale 48×48dp garantie via aspectRatio(1f) + padding parent
-    Surface(
-        modifier = Modifier
-            .aspectRatio(1f)
-            .clickable {
-                if (day.date != null) {
-                    onDateTap(day.date)
-                }
-            }
-            .then(
-                if (isSelected) {
-                    Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                } else {
-                    Modifier
-                }
-            ),
-        color = cellBackgroundColor,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            // Numéro du jour
-            Text(
-                text = day.dayOfMonth?.toString() ?: "",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (day.date == LocalDate.now()) FontWeight.Bold else FontWeight.Normal
-                ),
-                color = if (day.isCurrentMonth) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+            } else TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
+                        }
+                        Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }) { Text("Auj.") }
+                    if (context.writableCalendars.isNotEmpty() && !context.offline) {
+                        IconButton(onClick = { viewModel.enterSelection() }) { Icon(Icons.Default.CheckCircle, "Multi-sélection") }
+                    }
+                    IconButton(onClick = onOpenSummary) { Icon(Icons.Default.DateRange, "7 prochains jours") }
+                    if (context.session.isAdmin) IconButton(onClick = onOpenAdmin) { Icon(Icons.Default.Settings, "Administration") }
+                    Box {
+                        IconButton(onClick = { showAccount = true }) { Icon(Icons.Default.AccountCircle, "Compte") }
+                        DropdownMenu(expanded = showAccount, onDismissRequest = { showAccount = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(context.session.user.displayName, style = MaterialTheme.typography.titleSmall)
+                                        Text(if (context.session.isAdmin) "Administrateur" else "Membre", style = MaterialTheme.typography.bodySmall)
+                                        Text(context.config.meta.familyName, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                },
+                                onClick = {}, enabled = false
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Calendriers affichés…") }, onClick = { showAccount = false; showFilter = true })
+                            DropdownMenuItem(text = { Text("Se déconnecter") }, onClick = { showAccount = false; onSignOut() })
+                        }
+                    }
                 }
             )
-
-            // Pastilles d'événements (max 3, overflow "...")
-            if (day.date != null) {
-                val events = state.eventsByDate[day.date] ?: emptyList()
-                EventPastilles(
-                    events = events,
-                    eventTypes = state.eventTypes,
-                    onEventTap = onEventTap
-                )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (context.offline) OfflineBanner(months[status.month]?.loadedAtEpochMs)
+            if (status.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            status.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+            val failed = months[status.month]?.failedCalendars.orEmpty()
+            if (failed.isNotEmpty()) {
+                val names = context.calendars.filter { it.googleCalendarId in failed }.joinToString { it.name }
+                Text("Inaccessible : $names", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp))
             }
+            if (status.unavailableOffline) {
+                Text("Données indisponibles hors ligne", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error)
+            }
+            if (context.visibleCalendars.isEmpty()) {
+                Text("Aucun calendrier affiché. Modifiez le filtre ou demandez un accès à l'administrateur.", Modifier.padding(16.dp))
+            }
+            PullToRefreshBox(
+                isRefreshing = status.loading,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.weight(1f)
+            ) {
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
+                    MonthGrid(
+                        month = monthOf(page),
+                        config = context.config,
+                        calendars = context.visibleCalendars,
+                        dataFor = ::dataFor,
+                        selected = selection.dates,
+                        today = today,
+                        onTap = { if (selection.active) viewModel.toggle(it) else dayViewModel.open(it) },
+                        onLongPress = {
+                            when {
+                                selection.active -> viewModel.selectRangeTo(it)
+                                context.writableCalendars.isNotEmpty() && !context.offline -> viewModel.enterSelection(it)
+                                else -> dayViewModel.open(it)
+                            }
+                        }
+                    )
+                }
+            }
+            if (!selection.active) CalendarLegend(context.visibleCalendars)
+        }
+    }
+
+    BatchDialogs(batch, viewModel)
+
+    val openDate = dayViewModel.state.collectAsState().value.date
+    if (openDate != null) {
+        DaySheet(
+            viewModel = dayViewModel,
+            config = context.config,
+            calendars = context.visibleCalendars,
+            monthData = dataFor(openDate),
+            offline = context.offline
+        )
+    }
+
+    if (showFilter) {
+        CalendarFilterDialog(
+            calendars = context.calendars,
+            hidden = context.hiddenIds,
+            onConfirm = { viewModel.setHidden(it); showFilter = false },
+            onDismiss = { showFilter = false }
+        )
+    }
+}
+
+/** Ordre des bandes, de haut en bas. */
+@Composable
+private fun CalendarLegend(calendars: List<AppCalendar>) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Bandes : ", style = MaterialTheme.typography.labelSmall)
+        calendars.forEachIndexed { index, calendar ->
+            if (index > 0) Text(" / ", style = MaterialTheme.typography.labelSmall)
+            ColorDot(calendar.color, size = 8)
+            Spacer(Modifier.width(2.dp))
+            Text(calendar.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
 
-/**
- * Affiche jusqu'à 3 pastilles colorées d'événements pour un jour.
- * Si plus de 3 événements, affiche "..." en pastille grise.
- * Espacement compact : 2.dp pour optimiser l'affichage dans cellules réduites.
- */
+/** Filtre des calendriers affichés : préférence locale à l'appareil (§9.1). */
 @Composable
-fun EventPastilles(
-    events: List<AppEvent>,
-    eventTypes: Map<String, EventType>,
-    onEventTap: (AppEvent) -> Unit
+private fun CalendarFilterDialog(
+    calendars: List<AppCalendar>,
+    hidden: Set<String>,
+    onConfirm: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        events.take(3).forEach { event ->
-            val eventType = eventTypes[event.typeId]
-            if (eventType != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .background(
-                            color = Color(android.graphics.Color.parseColor(eventType.color)),
-                            shape = MaterialTheme.shapes.extraSmall
+    var current by remember { mutableStateOf(hidden) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Calendriers affichés") },
+        text = {
+            Column {
+                calendars.forEach { cal ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = cal.googleCalendarId !in current,
+                            onCheckedChange = { shown -> current = if (shown) current - cal.googleCalendarId else current + cal.googleCalendarId }
                         )
-                        .clickable { onEventTap(event) }
-                )
+                        ColorDot(cal.color)
+                        Spacer(Modifier.width(8.dp))
+                        Text(cal.name)
+                    }
+                }
             }
-        }
-
-        // Overflow : "..." en pastille grise
-        if (events.size > 3) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = MaterialTheme.shapes.extraSmall
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "...",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-/**
- * Barre d'actions pour le mode multi-sélection.
- * Affichée en bas de l'écran lorsque des jours sont sélectionnés.
- * Surface Material 3 avec boutons d'action ≥ 48dp de hauteur.
- */
-@Composable
-fun MultiDayActionBar(
-    selectedDatesCount: Int,
-    onCancel: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    // Surface Material 3 pour la barre d'actions
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "$selectedDatesCount jour(s) sélectionné(s)",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-
-            // Boutons d'actions avec hauteur min 48dp conforme Material 3
-            Button(
-                onClick = onCancel,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Text("Annuler")
-            }
-
-            Button(
-                onClick = onConfirm,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Text("Confirmer")
-            }
-        }
-    }
-}
-
-/**
- * Indicateur de chargement — écran Loading.
- */
-@Composable
-fun LoadingIndicator() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-/**
- * Affichage d'erreur — avec bouton "Réessayer".
- */
-@Composable
-fun ErrorContent(
-    message: String,
-    onRetry: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "⚠️ Erreur",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.Bold
-            ),
-            color = MaterialTheme.colorScheme.error
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Button(onClick = onRetry) {
-            Text("Réessayer")
-        }
-    }
-}
-
-// =============================================================================
-// Modèles et utilitaires
-// =============================================================================
-
-/**
- * Représente un jour dans la grille mensuelle.
- *
- * @param date        LocalDate du jour (null si jour d'un autre mois).
- * @param dayOfMonth  Numéro du jour (1-31, ou null).
- * @param isCurrentMonth  true si le jour appartient au mois affiché.
- */
-data class CalendarDay(
-    val date: LocalDate?,
-    val dayOfMonth: Int?,
-    val isCurrentMonth: Boolean
-)
-
-/**
- * Construit la liste des jours pour la grille mensuelle.
- *
- * Logique :
- * - La grille affiche 7 colonnes (lun-dim) et 6 lignes (max 42 jours)
- * - Complète les jours du mois précédent/suivant pour former des semaines complètes
- * - Marque isCurrentMonth=false pour les jours en dehors du mois affichage
- *
- * @param yearMonth   Le mois à afficher (ex. YearMonth.of(2026, 3))
- * @param eventsByDate  Mapa des événements par date (pour compter/afficher)
- */
-fun buildCalendarDays(
-    yearMonth: YearMonth,
-    eventsByDate: Map<LocalDate, List<AppEvent>>
-): List<CalendarDay> {
-    val days = mutableListOf<CalendarDay>()
-
-    val firstDay = yearMonth.atDay(1)
-    val lastDay = yearMonth.atEndOfMonth()
-
-    // Déterminer le décalage initial (1 = lundi, 7 = dimanche en ISO-8601)
-    val startDayOfWeek = firstDay.dayOfWeek.value // 1 (lun) à 7 (dim)
-
-    // Ajouter les jours du mois précédent, du plus ancien au plus récent
-    for (i in (startDayOfWeek - 1) downTo 1) {
-        val date = firstDay.minusDays(i.toLong())
-        days.add(
-            CalendarDay(
-                date = date,
-                dayOfMonth = date.dayOfMonth,
-                isCurrentMonth = false
-            )
-        )
-    }
-
-    // Ajouter les jours du mois courant
-    for (day in 1..lastDay.dayOfMonth) {
-        val date = yearMonth.atDay(day)
-        days.add(
-            CalendarDay(
-                date = date,
-                dayOfMonth = day,
-                isCurrentMonth = true
-            )
-        )
-    }
-
-    // Ajouter les jours du mois suivant pour compléter la grille
-    val totalCells = days.size
-    val remainingCells = (6 * 7) - totalCells // 42 cellules total pour 6 semaines
-
-    val nextMonth = yearMonth.plusMonths(1)
-    for (day in 1..remainingCells) {
-        val date = nextMonth.atDay(day)
-        days.add(
-            CalendarDay(
-                date = date,
-                dayOfMonth = day,
-                isCurrentMonth = false
-            )
-        )
-    }
-
-    return days
-}
-
-/**
- * Formatte un YearMonth en string lisible : "Mars 2026", "January 2024", etc.
- */
-fun formatMonthYear(yearMonth: YearMonth): String {
-    val monthName = yearMonth.month.getDisplayName(
-        TextStyle.FULL_STANDALONE,
-        Locale.FRENCH
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(current) }) { Text("Valider") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
     )
-    return "$monthName ${yearMonth.year}"
 }

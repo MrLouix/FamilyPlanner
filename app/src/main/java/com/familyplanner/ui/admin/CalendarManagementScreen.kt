@@ -1,399 +1,125 @@
 package com.familyplanner.ui.admin
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.model.AppCalendar
-import kotlinx.coroutines.launch
+import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.NameColorDialog
+import com.familyplanner.ui.common.PALETTE
 
-/**
- * CalendarManagementScreen — Gestion des agendas applicatifs FamilyPlanner.
- *
- * Fonctionnalités :
- * - Liste tous les calendriers applicatifs (CALENDAR_DEF depuis FamilyPlanner_Config).
- * - Affiche les membres qui ont accès à chaque calendrier.
- * - Renommer un calendrier (mise à jour Google Calendar + CALENDAR_DEF).
- * - Supprimer un calendrier avec confirmation (supprime l'agenda Google + CALENDAR_DEF + ACL_RULE).
- *
- * **Note :** Les agendas techniques FamilyPlanner_Config et FamilyPlanner_Holidays
- * sont affichés en lecture seule (non modifiables via cette interface).
- *
- * Communique avec [AdminViewModel] qui orchestre [ConfigRepository] et [GoogleCalendarRepository].
- *
- * @param onNavigateBack  Callback de retour vers AdminScreen.
- * @param viewModel       AdminViewModel partagé.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Calendriers (§9.5). Les agendas techniques (config, congés collectifs) n'y figurent pas. */
 @Composable
-fun CalendarManagementScreen(
-    onNavigateBack: () -> Unit = {},
-    viewModel: AdminViewModel = hiltViewModel()
-) {
-    val uiState           by viewModel.uiState.collectAsState()
-    val snackbarHostState  = remember { SnackbarHostState() }
-    val sheetState         = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope              = rememberCoroutineScope()
+fun CalendarManagementScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsState()
+    val config = viewModel.config.collectAsState().value ?: return
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<AppCalendar?>(null) }
+    var deleting by remember { mutableStateOf<AppCalendar?>(null) }
 
-    // Calendrier sélectionné pour renommage
-    var renameCalendar     by remember { mutableStateOf<AppCalendar?>(null) }
-    // Calendrier sélectionné pour suppression
-    var deleteCalendar     by remember { mutableStateOf<AppCalendar?>(null) }
-
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
-        }
-    }
-    LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearSuccess()
-        }
+    LaunchedEffect(Unit) {
+        viewModel.loadMembers()
+        viewModel.loadMissingCalendars()
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Gestion des calendriers",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retour",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
+    AdminScaffold(
+        "Calendriers", onBack, state.busyMessage, state.error, state.info, onRefresh = viewModel::refresh,
+        floating = {
+            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Nouveau") })
+        }
+    ) {
+        config.sortedCalendars.forEach { calendar ->
+            val missing = calendar.googleCalendarId in state.missingCalendars
+            Card(Modifier.fillMaxWidth().clickable(enabled = !state.busy && !missing) { editing = calendar }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ColorDot(calendar.color, size = 20)
+                        Spacer(Modifier.width(12.dp))
+                        Text(calendar.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor             = MaterialTheme.colorScheme.primary,
-                    titleContentColor          = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            if (uiState.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            val calendars = uiState.config?.calendars ?: emptyList()
-            val users     = uiState.config?.users     ?: emptyList()
-            val aclRules  = uiState.config?.aclRules  ?: emptyList()
-
-            // Info sur les agendas techniques (lecture seule)
-            Surface(
-                color    = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape    = MaterialTheme.shapes.small
-            ) {
-                Text(
-                    text  = "ℹ️ Les agendas FamilyPlanner_Config et FamilyPlanner_Holidays sont gérés automatiquement.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-
-            if (calendars.isEmpty() && !uiState.isLoading) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    verticalArrangement   = Arrangement.Center,
-                    horizontalAlignment   = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.DateRange,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Aucun calendrier applicatif.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Créez des calendriers via le wizard de configuration.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(calendars, key = { it.calendarId }) { calendar ->
-                        // Compter les membres ayant accès à ce calendrier
-                        val memberCount = aclRules.count { it.calendarId == calendar.calendarId }
-                        val memberNames = aclRules
-                            .filter { it.calendarId == calendar.calendarId }
-                            .mapNotNull { rule -> users.firstOrNull { it.userId == rule.userId }?.displayName }
-                            .joinToString(", ")
-
-                        CalendarListItem(
-                            calendar    = calendar,
-                            memberCount = memberCount,
-                            memberNames = memberNames.ifBlank { "Aucun membre" },
-                            onRename    = { renameCalendar = calendar },
-                            onDelete    = { deleteCalendar = calendar }
+                    if (missing) {
+                        Text("Calendrier introuvable", color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { viewModel.deleteCalendar(calendar) }, enabled = !state.busy) { Text("Retirer") }
+                    } else {
+                        // Accès : lus dans les partages Google (acl.list)
+                        val access = state.members.orEmpty().mapNotNull { m ->
+                            when {
+                                m.isAdmin -> null
+                                else -> m.roles[calendar.googleCalendarId]?.let { "${m.user.displayName} (${roleLabel(it)})" }
+                            }
+                        }
+                        Text(
+                            if (access.isEmpty()) "Accès : administrateurs uniquement" else "Accès : " + access.joinToString(),
+                            style = MaterialTheme.typography.bodySmall
                         )
-                        HorizontalDivider()
+                        Row {
+                            TextButton(onClick = { editing = calendar }, enabled = !state.busy) { Text("Modifier") }
+                            TextButton(onClick = { deleting = calendar }, enabled = !state.busy) { Text("Supprimer") }
+                        }
                     }
                 }
             }
         }
+        Text("Les accès des membres se règlent dans « Membres ».", style = MaterialTheme.typography.bodySmall)
     }
 
-    // -----------------------------------------------------------------------
-    // Bottom Sheet — Renommage
-    // -----------------------------------------------------------------------
-    renameCalendar?.let { calendar ->
-        ModalBottomSheet(
-            sheetState       = sheetState,
-            onDismissRequest = { renameCalendar = null }
-        ) {
-            RenameCalendarForm(
-                currentName = calendar.name,
-                onRename    = { newName ->
-                    viewModel.renameCalendar(calendar.calendarId, newName)
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { renameCalendar = null }
-                },
-                onDismiss   = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { renameCalendar = null }
-                }
-            )
-        }
+    if (creating) {
+        NameColorDialog(
+            title = "Nouveau calendrier", nameLabel = "Nom", initialColor = PALETTE[config.calendars.size % PALETTE.size],
+            confirmLabel = "Créer",
+            onConfirm = { name, color -> creating = false; viewModel.createCalendar(name, color) },
+            onDismiss = { creating = false }
+        )
     }
-
-    // -----------------------------------------------------------------------
-    // Dialog — Confirmation de suppression
-    // -----------------------------------------------------------------------
-    deleteCalendar?.let { calendar ->
-        val memberCount = uiState.config?.aclRules?.count { it.calendarId == calendar.calendarId } ?: 0
+    editing?.let { calendar ->
+        NameColorDialog(
+            title = "Modifier le calendrier", nameLabel = "Nom", initialName = calendar.name, initialColor = calendar.color,
+            onConfirm = { name, color -> editing = null; viewModel.updateCalendar(calendar, name, color) },
+            onDismiss = { editing = null }
+        )
+    }
+    deleting?.let { calendar ->
+        var typed by remember(calendar) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { deleteCalendar = null },
-            icon  = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Supprimer le calendrier ?") },
-            text  = {
-                Column {
-                    Text("\"${calendar.name}\" sera supprimé définitivement :")
-                    Spacer(Modifier.height(8.dp))
-                    BulletText("L'agenda Google Calendar sera supprimé")
-                    BulletText("Tous les événements de cet agenda seront perdus")
-                    BulletText("$memberCount accès partagé(s) seront révoqués")
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "⚠️ Cette action est irréversible.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+            onDismissRequest = { deleting = null },
+            title = { Text("Supprimer « ${calendar.name} » ?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("L'agenda Google et toutes ses saisies seront supprimés définitivement. Tapez le nom du calendrier pour confirmer.")
+                    OutlinedTextField(typed, { typed = it }, singleLine = true, label = { Text(calendar.name) })
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.deleteCalendar(calendar.calendarId)
-                        deleteCalendar = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) { Text("Supprimer définitivement") }
+                TextButton(onClick = { deleting = null; viewModel.deleteCalendar(calendar) }, enabled = typed.trim() == calendar.name) {
+                    Text("Supprimer définitivement")
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { deleteCalendar = null }) { Text("Annuler") }
-            }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuler") } }
         )
-    }
-}
-
-// =============================================================================
-// CalendarListItem
-// =============================================================================
-
-@Composable
-private fun CalendarListItem(
-    calendar: AppCalendar,
-    memberCount: Int,
-    memberNames: String,
-    onRename: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val dotColor = try {
-        Color(android.graphics.Color.parseColor(calendar.color))
-    } catch (e: Exception) {
-        MaterialTheme.colorScheme.primary
-    }
-
-    ListItem(
-        headlineContent = {
-            Text(calendar.name, style = MaterialTheme.typography.bodyLarge)
-        },
-        supportingContent = {
-            Column {
-                Text(
-                    "$memberCount membre(s)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (memberCount > 0) {
-                    Text(
-                        memberNames,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        leadingContent = {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-        },
-        trailingContent = {
-            Row {
-                IconButton(onClick = onRename) {
-                    Icon(
-                        Icons.Default.Edit,
-                        "Renommer",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, "Supprimer", tint = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    )
-}
-
-// =============================================================================
-// RenameCalendarForm
-// =============================================================================
-
-@Composable
-private fun RenameCalendarForm(
-    currentName: String,
-    onRename: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var newName by remember { mutableStateOf(currentName) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            "Renommer le calendrier",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-        )
-
-        OutlinedTextField(
-            value         = newName,
-            onValueChange = { newName = it },
-            label         = { Text("Nouveau nom") },
-            modifier      = Modifier.fillMaxWidth(),
-            singleLine    = true
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            androidx.compose.material3.OutlinedButton(
-                onClick  = onDismiss,
-                modifier = Modifier.weight(1f)
-            ) { Text("Annuler") }
-            Button(
-                onClick  = { onRename(newName) },
-                modifier = Modifier.weight(1f),
-                enabled  = newName.isNotBlank() && newName != currentName
-            ) { Text("Renommer") }
-        }
-    }
-}
-
-// =============================================================================
-// Helper
-// =============================================================================
-
-@Composable
-private fun BulletText(text: String) {
-    Row {
-        Text("• ", style = MaterialTheme.typography.bodySmall)
-        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }

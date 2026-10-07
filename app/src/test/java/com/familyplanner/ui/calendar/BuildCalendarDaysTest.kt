@@ -14,7 +14,7 @@ class BuildCalendarDaysTest {
     @Test
     fun `les jours du mois précédent sont dans l'ordre chronologique`() {
         // Octobre 2026 commence un jeudi : la grille s'ouvre sur les 28, 29 et 30 septembre (B29).
-        val days = buildCalendarDays(YearMonth.of(2026, 10), emptyMap())
+        val days = buildCalendarDays(YearMonth.of(2026, 10))
 
         assertEquals(
             listOf(LocalDate.of(2026, 9, 28), LocalDate.of(2026, 9, 29), LocalDate.of(2026, 9, 30)),
@@ -26,7 +26,7 @@ class BuildCalendarDaysTest {
     @Test
     fun `un mois qui commence un lundi n'a aucun jour du mois précédent`() {
         // Juin 2026 commence un lundi.
-        val days = buildCalendarDays(YearMonth.of(2026, 6), emptyMap())
+        val days = buildCalendarDays(YearMonth.of(2026, 6))
 
         assertEquals(LocalDate.of(2026, 6, 1), days.first().date)
     }
@@ -36,16 +36,16 @@ class BuildCalendarDaysTest {
         // 4 ans : tous les jours de début de mois, et un février bissextile (2024).
         var month = YearMonth.of(2024, 1)
         repeat(48) {
-            val days = buildCalendarDays(month, emptyMap())
+            val days = buildCalendarDays(month)
 
             assertEquals("$month : nombre de cases", 42, days.size)
-            assertEquals("$month : premier jour", DayOfWeek.MONDAY, days.first().date!!.dayOfWeek)
+            assertEquals("$month : premier jour", DayOfWeek.MONDAY, days.first().date.dayOfWeek)
             days.zipWithNext().forEach { (day, next) ->
-                assertEquals("$month : jours consécutifs", day.date!!.plusDays(1), next.date)
+                assertEquals("$month : jours consécutifs", day.date.plusDays(1), next.date)
             }
             days.forEach { day ->
                 assertEquals("$month : ${day.date}", YearMonth.from(day.date) == month, day.isCurrentMonth)
-                assertEquals("$month : ${day.date}", day.date!!.dayOfMonth, day.dayOfMonth)
+                assertEquals("$month : ${day.date}", day.date.dayOfMonth, day.dayOfMonth)
             }
             month = month.plusMonths(1)
         }

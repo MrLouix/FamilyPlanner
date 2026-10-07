@@ -1,89 +1,43 @@
 package com.familyplanner.data.repository
 
-import com.familyplanner.data.model.AclRule
+import com.familyplanner.data.google.ApiResult
 import com.familyplanner.data.model.AppCalendar
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.AppUser
+import com.familyplanner.data.model.ConfigMeta
 import com.familyplanner.data.model.EventType
+import com.familyplanner.data.model.FamilyCandidate
 
 /**
- * ConfigRepository — Interface de la couche de persistance de la configuration FamilyPlanner.
- *
- * Toutes les données de configuration sont stockées sous forme d'événements all-day
- * dans l'agenda Google "FamilyPlanner_Config".
- *
- * Chaque type d'entrée est identifié par la clé "fpType" dans extendedProperties.private :
- *   - USER_DEF       → AppUser
- *   - CALENDAR_DEF   → AppCalendar
- *   - EVENT_TYPE_DEF → EventType
- *   - ACL_RULE       → AclRule
+ * Agenda de configuration (§4.1). Chaque entrée a un ID d'événement déterministe : enregistrer
+ * deux fois la même entrée ne crée jamais de doublon.
  */
 interface ConfigRepository {
-
+    /** Recherche par marqueur dans la liste d'agendas de l'utilisateur (§8.1). */
+    suspend fun discoverFamilies(): ApiResult<List<FamilyCandidate>>
+    /** Ajoute l'agenda de config à la liste de l'utilisateur à partir du code d'invitation (§8.2). */
+    suspend fun joinWithCode(code: String): ApiResult<FamilyCandidate>
     /**
-     * Charge la configuration complète depuis FamilyPlanner_Config.
-     *
-     * @return [AppConfig] avec users, calendriers, types et ACL.
-     * @throws Exception si l'agenda n'existe pas ou si l'API est injoignable.
+     * Étape 2 de l'assistant, idempotente : agenda de config (avec marqueur), agenda des congés
+     * collectifs, `META` et `USER_DEF` de l'admin. Chaque élément déjà présent est réutilisé.
+     * [existingConfigCalendarId] est l'ID mémorisé lors d'une tentative précédente.
      */
-    suspend fun loadConfig(): AppConfig
+    suspend fun createInfrastructure(
+        familyName: String, admin: AppUser, existingConfigCalendarId: String?,
+        onConfigCalendarCreated: suspend (String) -> Unit
+    ): ApiResult<String>
+    suspend fun loadConfig(configCalendarId: String): ApiResult<AppConfig>
+    suspend fun saveMeta(configCalendarId: String, meta: ConfigMeta): ApiResult<Unit>
+    suspend fun saveUser(configCalendarId: String, user: AppUser): ApiResult<Unit>
+    suspend fun deleteUser(configCalendarId: String, userId: String): ApiResult<Unit>
+    suspend fun saveCalendarDef(configCalendarId: String, calendar: AppCalendar): ApiResult<Unit>
+    suspend fun deleteCalendarDef(configCalendarId: String, googleCalendarId: String): ApiResult<Unit>
+    suspend fun saveEventType(configCalendarId: String, eventType: EventType): ApiResult<Unit>
+    /** L'appelant vérifie d'abord que le type n'est utilisé nulle part. */
+    suspend fun deleteEventType(configCalendarId: String, typeId: String): ApiResult<Unit>
 
-    /**
-     * Vérifie si c'est le premier lancement (absence de FamilyPlanner_Config).
-     *
-     * @return true si FamilyPlanner_Config n'existe pas encore.
-     */
-    suspend fun isFirstLaunch(): Boolean
-
-    /**
-     * Crée ou met à jour l'entrée USER_DEF pour cet utilisateur.
-     *
-     * Si un USER_DEF avec le même [AppUser.userId] existe déjà, il est supprimé puis recréé.
-     */
-    suspend fun saveUser(user: AppUser)
-
-    /**
-     * Supprime l'entrée USER_DEF correspondant à [userId].
-     */
-    suspend fun deleteUser(userId: String)
-
-    /**
-     * Crée ou met à jour l'entrée CALENDAR_DEF pour ce calendrier applicatif.
-     */
-    suspend fun saveCalendarDef(calendar: AppCalendar)
-
-    /**
-     * Supprime l'entrée CALENDAR_DEF correspondant à [calendarId].
-     */
-    suspend fun deleteCalendarDef(calendarId: String)
-
-    /**
-     * Crée ou met à jour l'entrée EVENT_TYPE_DEF pour ce type de journée.
-     */
-    suspend fun saveEventType(eventType: EventType)
-
-    /**
-     * Supprime l'entrée EVENT_TYPE_DEF correspondant à [typeId].
-     */
-    suspend fun deleteEventType(typeId: String)
-
-    /**
-     * Crée ou met à jour une règle ACL.
-     *
-     * Chaque combinaison (calendarId, userId) est unique.
-     */
-    suspend fun saveAclRule(rule: AclRule)
-
-    /**
-     * Supprime la règle ACL pour la combinaison (calendarId, userId).
-     */
-    suspend fun deleteAclRule(calendarId: String, userId: String)
-
-    /**
-     * Injecte manuellement l'ID Google de l'agenda FamilyPlanner_Config.
-     *
-     * Appelé par [SetupWizardViewModel] immédiatement après la création de l'agenda,
-     * avant toute autre opération de sauvegarde.
-     */
-    fun setConfigCalendarId(googleCalendarId: String)
+    companion object {
+        /** Détail de l'erreur de [loadConfig] quand l'agenda existe mais sans entrée `META`. */
+        const val META_MISSING = "META absente"
+    }
 }

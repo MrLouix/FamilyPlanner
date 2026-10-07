@@ -2,7 +2,9 @@ package com.familyplanner
 
 import android.app.Application
 import com.google.api.client.http.HttpTransport
+import com.familyplanner.data.session.NetworkMonitor
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -22,6 +24,9 @@ import java.util.logging.Logger
 @HiltAndroidApp
 class FamilyPlannerApplication : Application() {
 
+    @Inject
+    lateinit var networkMonitor: NetworkMonitor
+
     /**
      * Garde une référence forte : java.util.logging ne retient les loggers que par référence
      * faible, et le niveau configuré serait perdu si le logger était collecté.
@@ -31,6 +36,7 @@ class FamilyPlannerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) enableHttpTrace()
+        networkMonitor.start()
     }
 
     /**
