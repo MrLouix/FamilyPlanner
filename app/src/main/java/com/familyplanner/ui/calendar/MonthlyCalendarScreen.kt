@@ -1,0 +1,255 @@
+package com.familyplanner.ui.calendar
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.familyplanner.data.model.AppCalendar
+import com.familyplanner.data.planning.MonthData
+import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.LoadingBox
+import com.familyplanner.ui.common.OfflineBanner
+import com.familyplanner.ui.day.DaySheet
+import com.familyplanner.ui.day.DaySheetViewModel
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+
+private const val PAGE_COUNT = 2401
+private const val CENTER_PAGE = 1200
+
+/** Vue mensuelle, écran principal (§9.1). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MonthlyCalendarScreen(
+    onOpenAdmin: () -> Unit,
+    onOpenSummary: () -> Unit,
+    onSignOut: () -> Unit,
+    viewModel: MonthlyCalendarViewModel = hiltViewModel(),
+    dayViewModel: DaySheetViewModel = hiltViewModel()
+) {
+    val ctx by viewModel.context.collectAsState()
+    val status by viewModel.status.collectAsState()
+    val months by viewModel.months.collectAsState()
+    val cleared by dayViewModel.cleared.collectAsState()
+    val context = ctx ?: return LoadingBox()
+
+    val baseMonth = remember { YearMonth.now() }
+    val pagerState = rememberPagerState(initialPage = CENTER_PAGE + (status.month.year * 12 + status.month.monthValue - baseMonth.year * 12 - baseMonth.monthValue)) { PAGE_COUNT }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var showFilter by remember { mutableStateOf(false) }
+    var showAccount by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+
+    fun monthOf(page: Int): YearMonth = baseMonth.plusMonths((page - CENTER_PAGE).toLong())
+    fun dataFor(date: LocalDate): MonthData? = months[YearMonth.from(date)]
+
+    // Le swipe est géré par le pager : un mois par geste, quelle que soit sa vitesse (B17).
+    LaunchedEffect(pagerState.settledPage) { viewModel.showMonth(monthOf(pagerState.settledPage)) }
+    LifecycleResumeEffect(Unit) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
+
+    // « Jour effacé – Annuler » pendant 5 secondes (§9.2)
+    LaunchedEffect(cleared) {
+        val day = cleared ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Jour effacé", actionLabel = "Annuler", duration = SnackbarDuration.Indefinite)
+        if (result == SnackbarResult.ActionPerformed) dayViewModel.undoClear() else dayViewModel.consumeCleared()
+    }
+    LaunchedEffect(cleared) {
+        if (cleared != null) {
+            kotlinx.coroutines.delay(5_000)
+            snackbar.currentSnackbarData?.dismiss()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
+                        }
+                        Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }) { Text("Auj.") }
+                    IconButton(onClick = onOpenSummary) { Icon(Icons.Default.DateRange, "7 prochains jours") }
+                    if (context.session.isAdmin) IconButton(onClick = onOpenAdmin) { Icon(Icons.Default.Settings, "Administration") }
+                    Box {
+                        IconButton(onClick = { showAccount = true }) { Icon(Icons.Default.AccountCircle, "Compte") }
+                        DropdownMenu(expanded = showAccount, onDismissRequest = { showAccount = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(context.session.user.displayName, style = MaterialTheme.typography.titleSmall)
+                                        Text(if (context.session.isAdmin) "Administrateur" else "Membre", style = MaterialTheme.typography.bodySmall)
+                                        Text(context.config.meta.familyName, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                },
+                                onClick = {}, enabled = false
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Calendriers affichés…") }, onClick = { showAccount = false; showFilter = true })
+                            DropdownMenuItem(text = { Text("Se déconnecter") }, onClick = { showAccount = false; onSignOut() })
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (context.offline) OfflineBanner(months[status.month]?.loadedAtEpochMs)
+            if (status.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            status.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+            val failed = months[status.month]?.failedCalendars.orEmpty()
+            if (failed.isNotEmpty()) {
+                val names = context.calendars.filter { it.googleCalendarId in failed }.joinToString { it.name }
+                Text("Inaccessible : $names", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp))
+            }
+            if (status.unavailableOffline) {
+                Text("Données indisponibles hors ligne", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error)
+            }
+            if (context.visibleCalendars.isEmpty()) {
+                Text("Aucun calendrier affiché. Modifiez le filtre ou demandez un accès à l'administrateur.", Modifier.padding(16.dp))
+            }
+            PullToRefreshBox(
+                isRefreshing = status.loading,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.weight(1f)
+            ) {
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
+                    MonthGrid(
+                        month = monthOf(page),
+                        config = context.config,
+                        calendars = context.visibleCalendars,
+                        dataFor = ::dataFor,
+                        selected = emptySet(),
+                        today = today,
+                        onTap = { dayViewModel.open(it) },
+                        onLongPress = { dayViewModel.open(it) }
+                    )
+                }
+            }
+            CalendarLegend(context.visibleCalendars)
+        }
+    }
+
+    val openDate = dayViewModel.state.collectAsState().value.date
+    if (openDate != null) {
+        DaySheet(
+            viewModel = dayViewModel,
+            config = context.config,
+            calendars = context.visibleCalendars,
+            monthData = dataFor(openDate),
+            offline = context.offline
+        )
+    }
+
+    if (showFilter) {
+        CalendarFilterDialog(
+            calendars = context.calendars,
+            hidden = context.hiddenIds,
+            onConfirm = { viewModel.setHidden(it); showFilter = false },
+            onDismiss = { showFilter = false }
+        )
+    }
+}
+
+/** Ordre des bandes, de haut en bas. */
+@Composable
+private fun CalendarLegend(calendars: List<AppCalendar>) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Bandes : ", style = MaterialTheme.typography.labelSmall)
+        calendars.forEachIndexed { index, calendar ->
+            if (index > 0) Text(" / ", style = MaterialTheme.typography.labelSmall)
+            ColorDot(calendar.color, 8)
+            Spacer(Modifier.width(2.dp))
+            Text(calendar.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+/** Filtre des calendriers affichés : préférence locale à l'appareil (§9.1). */
+@Composable
+private fun CalendarFilterDialog(
+    calendars: List<AppCalendar>,
+    hidden: Set<String>,
+    onConfirm: (Set<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var current by remember { mutableStateOf(hidden) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Calendriers affichés") },
+        text = {
+            Column {
+                calendars.forEach { cal ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = cal.googleCalendarId !in current,
+                            onCheckedChange = { shown -> current = if (shown) current - cal.googleCalendarId else current + cal.googleCalendarId }
+                        )
+                        ColorDot(cal.color)
+                        Spacer(Modifier.width(8.dp))
+                        Text(cal.name)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(current) }) { Text("Valider") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+    )
+}

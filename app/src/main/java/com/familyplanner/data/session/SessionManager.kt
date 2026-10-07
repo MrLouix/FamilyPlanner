@@ -10,6 +10,7 @@ import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.CalendarRole
 import com.familyplanner.data.model.FamilyCandidate
 import com.familyplanner.data.model.Session
+import com.familyplanner.data.planning.PlanningStore
 import com.familyplanner.data.repository.AuthService
 import com.familyplanner.data.repository.AuthorizeResult
 import com.familyplanner.data.repository.ConfigRepository
@@ -54,7 +55,8 @@ class SessionManager @Inject constructor(
     private val configRepository: ConfigRepository,
     private val calendarRepository: GoogleCalendarRepository,
     private val preferences: PreferencesStore,
-    private val offlineSource: OfflineSessionSource
+    private val offlineSource: OfflineSessionSource,
+    private val planningStore: PlanningStore
 ) {
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -296,6 +298,7 @@ class SessionManager @Inject constructor(
         auth.signOut()
         preferences.clear()
         offlineSource.clear()
+        planningStore.clear()
         _config.value = null
         _state.value = AuthState.Idle
     }

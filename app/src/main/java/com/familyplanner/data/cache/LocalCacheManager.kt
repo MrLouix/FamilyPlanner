@@ -27,6 +27,12 @@ data class CachedMonth(
     val lastViewedEpochMs: Long = loadedAtEpochMs
 )
 
+/** Cache des mois, séparé pour pouvoir le remplacer dans les tests. */
+interface MonthCache {
+    suspend fun saveMonth(month: YearMonth, events: Map<String, List<AppEvent>>, holidays: List<Holiday>)
+    suspend fun loadMonth(month: YearMonth): CachedMonth?
+}
+
 @Serializable
 private data class CachedSession(val config: AppConfig, val session: Session, val savedAtEpochMs: Long)
 
@@ -40,7 +46,7 @@ private data class CachedSession(val config: AppConfig, val session: Session, va
 @Singleton
 class LocalCacheManager @Inject constructor(
     @ApplicationContext context: Context
-) : OfflineSessionSource {
+) : OfflineSessionSource, MonthCache {
 
     private val dir = File(context.filesDir, "cache").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
@@ -48,13 +54,13 @@ class LocalCacheManager @Inject constructor(
     private fun monthFile(month: YearMonth) = File(dir, "month-$month.json")
     private val sessionFile get() = File(dir, "session.json")
 
-    suspend fun saveMonth(month: YearMonth, events: Map<String, List<AppEvent>>, holidays: List<Holiday>) =
+    override suspend fun saveMonth(month: YearMonth, events: Map<String, List<AppEvent>>, holidays: List<Holiday>) =
         io {
             val now = System.currentTimeMillis()
             write(monthFile(month), json.encodeToString(CachedMonth.serializer(), CachedMonth(month.toString(), now, events, holidays)))
         }
 
-    suspend fun loadMonth(month: YearMonth): CachedMonth? = io {
+    override suspend fun loadMonth(month: YearMonth): CachedMonth? = io {
         val file = monthFile(month)
         read(file)?.let { json.decodeFromString(CachedMonth.serializer(), it) }?.also {
             // Consultation : repousse la purge
