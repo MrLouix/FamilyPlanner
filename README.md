@@ -161,6 +161,59 @@ Sans `WEB_CLIENT_ID`, le build réussit avec un avertissement, mais la connexion
 
 La signature release n'est pas encore configurée.
 
+## Installer sur un smartphone
+
+L'APK produit par `assembleDebug` est signé avec la clé **debug** du poste de compilation ; c'est
+la même clé que celle enregistrée dans la [console Google Cloud](#3-client-oauth-android), donc la
+connexion Google fonctionne. Il n'est pas destiné à être redistribué largement — pour la famille,
+cela suffit en attendant la signature release.
+
+### 1. Produire l'APK
+
+```bash
+./gradlew assembleDebug
+```
+
+Le fichier est généré dans `app/build/outputs/apk/debug/app-debug.apk`.
+
+### 2. Transférer l'APK sur le téléphone
+
+Au choix :
+
+- **Câble USB** : brancher le téléphone en mode *Transfert de fichiers* et copier `app-debug.apk`
+  dans `Download/`.
+- **Cloud** : déposer l'APK sur Google Drive / Dropbox / un lien de partage et le télécharger
+  depuis le téléphone.
+- **adb** (si [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+  est installé et le [débogage USB activé](https://developer.android.com/studio/debug/dev-options)
+  sur le téléphone) :
+
+  ```bash
+  adb install -r app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+  `-r` réinstalle par-dessus une version précédente en conservant les données. En cas d'erreur
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, l'APK est signé par une autre clé : désinstaller d'abord
+  l'application existante (`adb uninstall com.familyplanner`).
+
+### 3. Installer sur le téléphone
+
+Hors `adb`, Android bloque par défaut l'installation d'APK hors Play Store :
+
+1. Ouvrir l'APK depuis le gestionnaire de fichiers (par exemple *Fichiers* → `Download` →
+   `app-debug.apk`).
+2. À la première tentative, Android propose **Paramètres → Autoriser cette source** pour
+   l'application depuis laquelle on ouvre l'APK (Fichiers, Chrome, Drive…). Activer l'autorisation
+   puis revenir.
+3. Confirmer **Installer**. Play Protect peut afficher un avertissement : choisir **Installer
+   quand même**.
+
+### Mettre à jour
+
+Réinstaller le nouvel APK par-dessus l'ancien suffit **si** il est signé avec la même clé debug
+(donc produit depuis le même poste). Depuis un autre PC, la clé change : désinstaller d'abord
+l'application sur le téléphone, sinon l'installation est refusée.
+
 ## Structure
 
 ```
