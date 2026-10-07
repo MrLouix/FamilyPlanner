@@ -56,6 +56,11 @@ android {
         buildConfig = true
     }
 
+    // android.util.Log et consorts renvoient des valeurs par défaut dans les tests JVM
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     packaging {
         resources {
             // Fichiers de licence en double dans les dépendances du client Google API

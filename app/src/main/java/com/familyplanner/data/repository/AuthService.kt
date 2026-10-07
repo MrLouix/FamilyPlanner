@@ -1,190 +1,186 @@
 package com.familyplanner.data.repository
 
 import android.accounts.Account
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.util.Log
-import com.google.android.gms.auth.GoogleAuthException
-import com.google.android.gms.auth.GoogleAuthUtil
-import com.google.android.gms.auth.UserRecoverableAuthException
-import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.familyplanner.data.google.TokenRefresher
+import com.familyplanner.di.AccessTokenHolder
+import com.familyplanner.di.WebClientId
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "AuthService"
-
-/**
- * Scope OAuth2 requis pour lire/écrire les agendas Google Calendar.
- *
- * Ce scope doit être demandé lors de l'authentification. Il donne accès à :
- * - Lister les agendas de l'utilisateur
- * - Créer / lire / modifier / supprimer des événements
- * - Gérer les partages (ACL)
- */
 const val SCOPE_CALENDAR = "https://www.googleapis.com/auth/calendar"
 
-/**
- * Service d'authentification OAuth2 pour FamilyPlanner.
- *
- * Responsable d'obtenir un **vrai access_token OAuth2** pour l'API Google Calendar,
- * distinct de l'`idToken` JWT retourné par le Credential Manager.
- *
- * ## Contexte
- *
- * Le Credential Manager Android (`GetGoogleIdOption`) retourne :
- * - un `idToken` (JWT) → identifie l'utilisateur, **ne peut pas** appeler Calendar
- * - **pas** d'access_token OAuth2 pour les APIs Google
- *
- * Pour appeler l'API Calendar, il faut un access_token avec le scope
- * `https://www.googleapis.com/auth/calendar`. Ce service utilise
- * **[GoogleAccountCredential]** + **[GoogleAuthUtil]** pour l'obtenir via AccountManager.
- *
- * ## Flux d'obtention du token
- *
- * 1. Après sign-in via Credential Manager (email obtenu)
- * 2. `getCalendarAccessToken(context, email)` est appelé
- * 3. [GoogleAuthUtil.getToken] interroge AccountManager sur l'appareil :
- *    - Si l'utilisateur a déjà accordé le scope → retourne le token silencieusement
- *    - Si ce n'est pas encore accordé → lance [UserRecoverableAuthException]
- *      (l'UI doit démarrer l'intent de permission)
- * 4. L'access_token est stocké dans [com.familyplanner.di.AccessTokenHolder]
- * 5. Le [com.familyplanner.di.BearerTokenInitializer] l'injecte automatiquement dans les requêtes Calendar
- *
- * ## Gestion de `UserRecoverableAuthException`
- *
- * Lorsque le scope Calendar n'a pas encore été accordé, [GoogleAuthUtil.getToken] lance
- * une [UserRecoverableAuthException]. L'appelant (AuthViewModel) doit alors :
- * - Exposer `AuthState.NeedsCalendarPermission(intent)` à l'UI
- * - Démarrer l'intent via `ActivityResultLauncher` pour afficher le consentement Google
- * - Après retour de l'activité, rappeler `getCalendarAccessToken()`
- *
- * @see com.familyplanner.di.AccessTokenHolder pour le stockage du token
- * @see com.familyplanner.di.BearerTokenInitializer pour l'injection dans Calendar
- * @see com.familyplanner.ui.auth.AuthViewModel pour l'orchestration
- */
-@Singleton
-class AuthService @Inject constructor() {
+/** Identité Google obtenue par Credential Manager. */
+data class GoogleIdentity(val email: String, val displayName: String)
 
-    // -----------------------------------------------------------------------
-    // getCalendarAccessToken
-    // -----------------------------------------------------------------------
-
-    /**
-     * Obtient un access_token OAuth2 valide pour l'API Google Calendar.
-     *
-     * Utilise [GoogleAuthUtil.getToken] sur un thread IO (appel bloquant).
-     *
-     * @param context  Contexte Android (Application ou Activity).
-     * @param email    Email Google de l'utilisateur connecté.
-     * @return Le résultat de l'obtention du token.
-     */
-    suspend fun getCalendarAccessToken(
-        context: Context,
-        email: String
-    ): GetTokenResult = withContext(Dispatchers.IO) {
-        val scope = "oauth2:$SCOPE_CALENDAR"
-        val account = Account(email, "com.google")
-
-        try {
-            Log.d(TAG, "getCalendarAccessToken: demande token pour $email")
-            val token = GoogleAuthUtil.getToken(context, account, scope)
-            Log.d(TAG, "getCalendarAccessToken: token obtenu (${token.take(8)}…)")
-            GetTokenResult.Success(token)
-        } catch (e: UserRecoverableAuthException) {
-            // Le scope n'a pas encore été accordé → l'utilisateur doit consentir
-            Log.i(TAG, "getCalendarAccessToken: consentement requis pour $email → $e")
-            val recoveryIntent = e.intent
-            if (recoveryIntent != null) {
-                GetTokenResult.NeedsPermission(recoveryIntent)
-            } else {
-                GetTokenResult.Error("Consentement requis mais aucun Intent fourni", e)
-            }
-        } catch (e: GoogleAuthException) {
-            // Erreur permanente (compte supprimé, token révoqué, etc.)
-            Log.e(TAG, "getCalendarAccessToken: GoogleAuthException pour $email", e)
-            GetTokenResult.Error(e.message ?: "Erreur d'authentification Google", e)
-        } catch (e: Exception) {
-            Log.e(TAG, "getCalendarAccessToken: erreur inattendue pour $email", e)
-            GetTokenResult.Error(e.message ?: "Erreur inattendue", e)
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // invalidateToken
-    // -----------------------------------------------------------------------
-
-    /**
-     * Invalide le token OAuth2 côté AccountManager.
-     *
-     * À appeler sur HTTP 401 avant de tenter un refresh, pour forcer
-     * [GoogleAuthUtil.getToken] à obtenir un nouveau token au prochain appel.
-     *
-     * @param context  Contexte Android.
-     * @param email    Email Google de l'utilisateur.
-     * @param token    Token expiré à invalider.
-     */
-    suspend fun invalidateToken(context: Context, email: String, token: String) =
-        withContext(Dispatchers.IO) {
-            try {
-                GoogleAuthUtil.invalidateToken(context, token)
-                Log.d(TAG, "invalidateToken: token invalidé pour $email")
-            } catch (e: Exception) {
-                Log.w(TAG, "invalidateToken: impossible d'invalider (non critique)", e)
-            }
-        }
-
-    // -----------------------------------------------------------------------
-    // buildGoogleAccountCredential
-    // -----------------------------------------------------------------------
-
-    /**
-     * Construit un [GoogleAccountCredential] configuré avec le scope Calendar.
-     *
-     * Peut être utilisé comme [com.google.api.client.http.HttpRequestInitializer]
-     * alternatif si on veut laisser la bibliothèque gérer les tokens automatiquement.
-     *
-     * Dans FamilyPlanner, on préfère [com.familyplanner.di.BearerTokenInitializer]
-     * (token géré manuellement via [com.familyplanner.di.AccessTokenHolder]) pour
-     * garder le contrôle sur les refresh et la gestion des erreurs 401.
-     *
-     * @param context  Application context.
-     * @param email    Email Google du compte sélectionné.
-     */
-    fun buildGoogleAccountCredential(
-        context: Context,
-        email: String
-    ): GoogleAccountCredential {
-        return GoogleAccountCredential.usingOAuth2(
-            context,
-            listOf(SCOPE_CALENDAR)
-        ).apply {
-            selectedAccountName = email
-        }
-    }
+sealed class IdentityResult {
+    data class Success(val identity: GoogleIdentity) : IdentityResult()
+    /** Aucun compte déjà autorisé (connexion silencieuse) ou annulation par l'utilisateur. */
+    object NotSignedIn : IdentityResult()
+    data class Error(val message: String) : IdentityResult()
 }
 
-// ---------------------------------------------------------------------------
-// GetTokenResult — résultat scellé de getCalendarAccessToken
-// ---------------------------------------------------------------------------
+sealed class AuthorizeResult {
+    object Granted : AuthorizeResult()
+    data class NeedsConsent(val pendingIntent: PendingIntent) : AuthorizeResult()
+    data class Error(val message: String) : AuthorizeResult()
+}
 
 /**
- * Résultat possible de [AuthService.getCalendarAccessToken].
+ * Authentification (§7) : l'identité (Credential Manager) et l'autorisation d'accès à l'API
+ * Calendar (`AuthorizationClient`) sont deux étapes séparées. L'`idToken` ne sert pas à appeler
+ * l'API.
  *
- * - [Success]         : token obtenu, prêt pour les appels Calendar.
- * - [NeedsPermission] : l'utilisateur doit accorder le scope Calendar (UI required).
- * - [Error]           : erreur non récupérable.
+ * Singleton porté par l'`ApplicationContext` : le renouvellement du token sur 401 ne dépend
+ * d'aucun écran (B09).
  */
-sealed class GetTokenResult {
-    /** Token OAuth2 obtenu avec succès. */
-    data class Success(val accessToken: String) : GetTokenResult()
+@Singleton
+class AuthService @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val tokenHolder: AccessTokenHolder,
+    @WebClientId private val webClientId: String
+) : TokenRefresher {
+
+    @Volatile
+    var currentIdentity: GoogleIdentity? = null
+        private set
+
+    private val refreshMutex = Mutex()
+    @Volatile
+    private var lastRefreshAt = 0L
 
     /**
-     * Le scope Calendar n'a pas encore été accordé.
-     * Lancer [intent] depuis une Activity pour afficher le consentement Google.
+     * Connexion par Credential Manager. Silencieuse : uniquement un compte déjà autorisé, choisi
+     * automatiquement. Credential Manager exige un contexte d'Activity.
      */
-    data class NeedsPermission(val intent: android.content.Intent) : GetTokenResult()
+    suspend fun signIn(activityContext: Context, silent: Boolean): IdentityResult {
+        val option = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(silent)
+            .setAutoSelectEnabled(silent)
+            .setServerClientId(webClientId)
+            .build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+        return try {
+            val credential = CredentialManager.create(activityContext).getCredential(activityContext, request).credential
+            if (credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                return IdentityResult.Error("Type d'identifiant inattendu : ${credential.type}")
+            }
+            val google = GoogleIdTokenCredential.createFrom(credential.data)
+            val email = google.email?.lowercase()
+                ?: return IdentityResult.Error("Google n'a pas fourni d'adresse e-mail.")
+            val identity = GoogleIdentity(email, google.givenName ?: google.displayName ?: email.substringBefore('@'))
+            currentIdentity = identity
+            IdentityResult.Success(identity)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: GetCredentialCancellationException) {
+            IdentityResult.NotSignedIn
+        } catch (e: NoCredentialException) {
+            if (silent) IdentityResult.NotSignedIn
+            else IdentityResult.Error("Aucun compte Google sur cet appareil. Ajoutez-en un dans les paramètres.")
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "signIn", e)
+            if (silent) IdentityResult.NotSignedIn else IdentityResult.Error("Connexion impossible : ${e.message}")
+        }
+    }
 
-    /** Erreur lors de l'obtention du token. */
-    data class Error(val message: String, val cause: Throwable? = null) : GetTokenResult()
+    /**
+     * Demande l'accès à l'API Calendar pour le compte connecté. Silencieux si le consentement a
+     * déjà été donné ; sinon renvoie le `PendingIntent` de consentement à lancer par l'écran.
+     */
+    suspend fun authorize(): AuthorizeResult {
+        val identity = currentIdentity ?: return AuthorizeResult.Error("Aucun compte connecté.")
+        val request = AuthorizationRequest.Builder()
+            .setRequestedScopes(listOf(Scope(SCOPE_CALENDAR)))
+            .setAccount(Account(identity.email, "com.google"))
+            .build()
+        return try {
+            handle(Identity.getAuthorizationClient(appContext).authorize(request).await())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "authorize", e)
+            AuthorizeResult.Error("Autorisation Google Agenda impossible : ${e.message}")
+        }
+    }
+
+    /** Résultat de l'écran de consentement. */
+    fun handleConsentResult(data: Intent?): AuthorizeResult = try {
+        handle(Identity.getAuthorizationClient(appContext).getAuthorizationResultFromIntent(data))
+    } catch (e: Exception) {
+        Log.w(TAG, "handleConsentResult", e)
+        AuthorizeResult.Error("Accès à Google Agenda refusé.")
+    }
+
+    private fun handle(result: AuthorizationResult): AuthorizeResult {
+        if (result.hasResolution()) {
+            val intent = result.pendingIntent ?: return AuthorizeResult.Error("Consentement requis mais indisponible.")
+            return AuthorizeResult.NeedsConsent(intent)
+        }
+        val token = result.accessToken ?: return AuthorizeResult.Error("Google n'a pas fourni de jeton d'accès.")
+        tokenHolder.update(token)
+        return AuthorizeResult.Granted
+    }
+
+    /**
+     * Renouvellement sur 401 (§7.2, étape 4) : on retire le token expiré du cache de Google Play
+     * Services, puis on rappelle `authorize()` sans interface. Plusieurs 401 simultanés ne
+     * déclenchent qu'un seul renouvellement.
+     */
+    override suspend fun refresh(): Boolean = refreshMutex.withLock {
+        if (System.currentTimeMillis() - lastRefreshAt < REFRESH_DEBOUNCE_MS) return@withLock true
+        tokenHolder.token?.let { expired ->
+            try {
+                Identity.getAuthorizationClient(appContext)
+                    .clearToken(ClearTokenRequest.builder().setToken(expired).build()).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "clearToken (sans conséquence)", e)
+            }
+        }
+        val ok = authorize() is AuthorizeResult.Granted
+        if (ok) lastRefreshAt = System.currentTimeMillis()
+        Log.d(TAG, "refresh : ${if (ok) "token renouvelé" else "échec, action de l'utilisateur requise"}")
+        ok
+    }
+
+    /** Déconnexion (§7.2, étape 5). */
+    suspend fun signOut() {
+        tokenHolder.clear()
+        currentIdentity = null
+        try {
+            CredentialManager.create(appContext).clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "clearCredentialState (sans conséquence)", e)
+        }
+    }
+
+    private companion object {
+        const val TAG = "AuthService"
+        const val REFRESH_DEBOUNCE_MS = 5_000L
+    }
 }
