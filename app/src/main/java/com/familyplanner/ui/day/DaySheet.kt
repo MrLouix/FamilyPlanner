@@ -144,7 +144,7 @@ fun DaySheet(
 @Composable
 private fun CalendarName(calendar: AppCalendar) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ColorDot(calendar.color, 12)
+        ColorDot(calendar.color, size = 12)
         Spacer(Modifier.width(8.dp))
         Text(calendar.name, style = MaterialTheme.typography.titleSmall)
     }
@@ -206,7 +206,7 @@ private fun EditRow(calendar: AppCalendar, edit: DayEdit, config: AppConfig, sav
                     selected = edit.typeId == type.typeId,
                     onClick = { viewModel.selectType(type.typeId) },
                     label = { Text(type.label) },
-                    leadingIcon = { ColorDot(type.color, 12) },
+                    leadingIcon = { ColorDot(type.color, size = 12) },
                     enabled = !saving
                 )
             }

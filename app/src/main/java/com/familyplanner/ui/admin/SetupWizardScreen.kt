@@ -94,7 +94,7 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
                     Text("Un calendrier par personne (« Papa ») ou par thème (« Garde enfants »). Au moins un.")
                     config.sortedCalendars.forEach { cal ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ColorDot(cal.color, 20)
+                            ColorDot(cal.color, size = 20)
                             Spacer(Modifier.width(12.dp))
                             Text(cal.name)
                         }
@@ -111,7 +111,7 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
                     Text("Communs à tous les calendriers. Au moins un.")
                     config.eventTypes.forEach { type ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ColorDot(type.color, 20)
+                            ColorDot(type.color, size = 20)
                             Spacer(Modifier.width(12.dp))
                             Text(type.label, Modifier.weight(1f))
                             TextButton(onClick = { viewModel.deleteType(type) }, enabled = !state.busy) { Text("Retirer") }

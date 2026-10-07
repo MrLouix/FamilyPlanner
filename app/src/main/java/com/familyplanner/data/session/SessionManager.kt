@@ -3,6 +3,8 @@ package com.familyplanner.data.session
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import android.util.Log
 import com.familyplanner.data.google.ApiResult
 import com.familyplanner.data.google.ErrorKind
@@ -51,6 +53,7 @@ sealed class AuthState {
  */
 @Singleton
 class SessionManager @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val auth: AuthService,
     private val configRepository: ConfigRepository,
     private val calendarRepository: GoogleCalendarRepository,
@@ -75,9 +78,11 @@ class SessionManager @Inject constructor(
         if (started) return
         started = true
         _state.value = AuthState.Loading
-        when (val identity = auth.signIn(activityContext, silent = true)) {
+        when (auth.signIn(activityContext, silent = true)) {
             is IdentityResult.Success -> authorizeAndResolve()
-            else -> _state.value = AuthState.Idle
+            // Démarrage sans réseau : dernière session connue, en lecture seule (§11).
+            else -> if (!isOnline(appContext.getSystemService(ConnectivityManager::class.java)) && tryOffline()) Unit
+                    else _state.value = AuthState.Idle
         }
     }
 
@@ -284,13 +289,33 @@ class SessionManager @Inject constructor(
         return true
     }
 
-    /** Retour en ligne : rechargement complet. */
+    /** Retour en ligne : rechargement complet et retrait du bandeau. */
     suspend fun goOnline() {
-        if ((_state.value as? AuthState.Ready)?.offline != true) return
-        if (auth.currentIdentity == null) return
-        if (auth.authorize() is AuthorizeResult.Granted) {
-            _config.value?.configCalendarId?.let { loadFamily(it) }
+        when (val current = _state.value) {
+            is AuthState.Error -> retry()
+            is AuthState.Ready -> if (current.offline) {
+                if (auth.currentIdentity == null) {
+                    _state.value = AuthState.Idle
+                } else if (auth.authorize() is AuthorizeResult.Granted) {
+                    // Rechargement sans repasser par l'écran de chargement : l'écran affiché reste.
+                    val configId = _config.value?.configCalendarId ?: preferences.configCalendarId()
+                    val config = configId?.let { configRepository.loadConfig(it).getOrNull() }
+                    val session = config?.takeIf { it.userByEmail(email.orEmpty()) != null }?.let { computeSession(it) }
+                    if (config != null && session != null) {
+                        _config.value = config
+                        offlineSource.saveSession(config, session)
+                        _state.value = AuthState.Ready(session, offline = false)
+                    } else if (configId != null) loadFamily(configId) else resolveFamily()
+                }
+            }
+            else -> Unit
         }
+    }
+
+    /** Perte du réseau : la famille reste affichée, en lecture seule (§11). */
+    fun goOffline() {
+        val current = _state.value as? AuthState.Ready ?: return
+        if (!current.offline) _state.value = current.copy(offline = true)
     }
 
     /** Déconnexion : identifiants, cache local et famille mémorisée effacés (§7.2). */

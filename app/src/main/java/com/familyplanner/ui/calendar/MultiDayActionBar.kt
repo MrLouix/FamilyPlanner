@@ -57,7 +57,7 @@ fun MultiDayActionBar(
                     FilterChip(
                         selected = state.calendarId == cal.googleCalendarId,
                         onClick = { viewModel.setBatchCalendar(cal.googleCalendarId) },
-                        label = { Text(cal.name) }, leadingIcon = { ColorDot(cal.color, 12) }
+                        label = { Text(cal.name) }, leadingIcon = { ColorDot(cal.color, size = 12) }
                     )
                 }
             }
@@ -71,7 +71,7 @@ fun MultiDayActionBar(
                         FilterChip(
                             selected = state.typeId == type.typeId,
                             onClick = { viewModel.setBatchType(type.typeId) },
-                            label = { Text(type.label) }, leadingIcon = { ColorDot(type.color, 12) }
+                            label = { Text(type.label) }, leadingIcon = { ColorDot(type.color, size = 12) }
                         )
                     }
                 }

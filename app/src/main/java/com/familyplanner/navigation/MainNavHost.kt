@@ -17,6 +17,7 @@ import com.familyplanner.ui.admin.EventTypeManagementScreen
 import com.familyplanner.ui.admin.HolidayManagementScreen
 import com.familyplanner.ui.admin.UserManagementScreen
 import com.familyplanner.ui.calendar.MonthlyCalendarScreen
+import com.familyplanner.ui.summary.WeekSummaryScreen
 
 object Routes {
     const val CALENDAR = "calendar"
@@ -34,6 +35,9 @@ fun MainNavHost(onSignOut: () -> Unit) {
                 onOpenSummary = { navController.navigate(Routes.SUMMARY) },
                 onSignOut = onSignOut
             )
+        }
+        composable(Routes.SUMMARY) {
+            WeekSummaryScreen(onBack = { navController.popBackStack() })
         }
         // Administration : le bouton n'est montré qu'aux admins (§9.5), et Google refuse de toute
         // façon les écritures d'un non-admin. Un seul ViewModel pour tout le graphe.

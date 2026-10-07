@@ -262,7 +262,7 @@ private fun CalendarLegend(calendars: List<AppCalendar>) {
         Text("Bandes : ", style = MaterialTheme.typography.labelSmall)
         calendars.forEachIndexed { index, calendar ->
             if (index > 0) Text(" / ", style = MaterialTheme.typography.labelSmall)
-            ColorDot(calendar.color, 8)
+            ColorDot(calendar.color, size = 8)
             Spacer(Modifier.width(2.dp))
             Text(calendar.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }

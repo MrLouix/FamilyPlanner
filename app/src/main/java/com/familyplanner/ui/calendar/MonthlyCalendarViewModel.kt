@@ -19,6 +19,7 @@ import com.familyplanner.data.session.PreferencesStore
 import com.familyplanner.data.session.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +72,21 @@ data class BatchUiState(
     val running: Boolean get() = progress is BatchProgress.Running
 }
 
+/** Config, droits, connexion et filtre, combinés pour les écrans de planning. */
+fun planningContext(sessionManager: SessionManager, preferences: PreferencesStore): Flow<PlanningContext?> = combine(
+    sessionManager.state, sessionManager.config, preferences.hiddenCalendars
+) { state, config, hidden ->
+    val ready = state as? AuthState.Ready ?: return@combine null
+    config ?: return@combine null
+    PlanningContext(
+        config = config,
+        session = ready.session,
+        offline = ready.offline,
+        calendars = config.sortedCalendars.filter { it.googleCalendarId in ready.session.access },
+        hiddenIds = hidden
+    )
+}
+
 data class MonthStatus(
     val month: YearMonth = YearMonth.now(),
     val loading: Boolean = false,
@@ -86,19 +102,8 @@ class MonthlyCalendarViewModel @Inject constructor(
     private val batchRepository: BatchOperationsRepository
 ) : ViewModel() {
 
-    val context: StateFlow<PlanningContext?> = combine(
-        sessionManager.state, sessionManager.config, preferences.hiddenCalendars
-    ) { state, config, hidden ->
-        val ready = state as? AuthState.Ready ?: return@combine null
-        config ?: return@combine null
-        PlanningContext(
-            config = config,
-            session = ready.session,
-            offline = ready.offline,
-            calendars = config.sortedCalendars.filter { it.googleCalendarId in ready.session.access },
-            hiddenIds = hidden
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val context: StateFlow<PlanningContext?> =
+        planningContext(sessionManager, preferences).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _status = MutableStateFlow(MonthStatus())
     val status: StateFlow<MonthStatus> = _status

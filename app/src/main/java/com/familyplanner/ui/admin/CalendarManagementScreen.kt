@@ -58,7 +58,7 @@ fun CalendarManagementScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth().clickable(enabled = !state.busy && !missing) { editing = calendar }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ColorDot(calendar.color, 20)
+                        ColorDot(calendar.color, size = 20)
                         Spacer(Modifier.width(12.dp))
                         Text(calendar.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     }

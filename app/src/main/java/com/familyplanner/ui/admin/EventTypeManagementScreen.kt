@@ -69,7 +69,7 @@ fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel 
             if (showArchived) archived.forEach { type ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ColorDot(type.color, 20)
+                        ColorDot(type.color, size = 20)
                         Spacer(Modifier.width(12.dp))
                         Text(type.label, Modifier.weight(1f))
                         TextButton(onClick = { viewModel.setActive(type, true) }, enabled = !busy) { Text("Réactiver") }
@@ -114,7 +114,7 @@ private fun TypeCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ColorDot(type.color, 20)
+                ColorDot(type.color, size = 20)
                 Spacer(Modifier.width(12.dp))
                 Text(type.label, style = MaterialTheme.typography.titleMedium)
             }

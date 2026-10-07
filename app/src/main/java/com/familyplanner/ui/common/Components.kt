@@ -68,7 +68,7 @@ fun contentColorFor(background: Color): Color {
 }
 
 @Composable
-fun ColorDot(color: String, size: Int = 16, modifier: Modifier = Modifier) {
+fun ColorDot(color: String, modifier: Modifier = Modifier, size: Int = 16) {
     Box(modifier.size(size.dp).background(parseColor(color), CircleShape))
 }
 
