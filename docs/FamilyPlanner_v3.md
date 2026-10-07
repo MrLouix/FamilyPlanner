@@ -491,12 +491,17 @@ Pour une famille, il est conseillé que le premier admin soit un compte durable 
 
 - Grille mensuelle commençant le lundi. Navigation par swipe horizontal et par flèches.
   Aujourd'hui est mis en évidence.
-- Dans chaque cellule, **un repère par calendrier visible** ayant une saisie, dans la couleur du
-  type. **Chaque calendrier occupe toujours la même position dans la cellule** (ordre
-  alphabétique). La position indique donc le calendrier, et la couleur indique le type.
-  Au-delà de la place disponible, on affiche « +n ».
+- **Carte du jour** : le numéro du jour en haut, sur fond neutre. Le reste de la carte (environ
+  les deux tiers) est découpé en **bandes horizontales de même hauteur, une par calendrier
+  visible**, remplies de la couleur du type saisi ; une bande sans saisie reste neutre. **Chaque
+  calendrier occupe toujours la même bande** (ordre alphabétique). La position indique donc le
+  calendrier, et la couleur indique le type. Avec un seul calendrier visible, toute la partie
+  basse de la carte prend la couleur. Au-delà de la place disponible, la dernière bande affiche
+  « +n ».
+- Aujourd'hui, la sélection et les jours fériés se signalent par le numéro du jour ou par la
+  bordure de la carte, jamais par le fond des bandes.
 - Jours fériés et congés collectifs : numéro du jour marqué (couleur et pastille dédiées).
-- Barre d'outils : mois affiché, bouton multi-sélection, filtre des calendriers visibles, accès
+- Barre d'outils : mois affiché, bouton multi-sélection (§9.3), filtre des calendriers visibles, accès
   admin (admins seulement), avatar (menu : nom, rôle, déconnexion).
 - **Filtre** : choix des calendriers affichés. C'est une préférence locale à l'appareil ; par
   défaut, tous les calendriers accessibles sont affichés.
@@ -537,7 +542,12 @@ Bottom sheet affichée au tap sur un jour :
 
 ### 9.3 Multi-sélection
 
-- Accès par appui long sur un jour ou par le bouton de la barre d'outils.
+- **Accès** : appui long sur un jour, ou bouton de la barre d'outils. Ce bouton porte une icône de
+  sélection (cases cochées), et non « + », qui fait penser à un ajout.
+- **Mode visible** : tant que la multi-sélection est active, la barre d'outils change d'aspect.
+  Elle affiche un bouton ✕, le nombre de jours sélectionnés (« 3 jours sélectionnés ») et, en
+  sous-titre, le mois affiché.
+- **Sortie** : bouton ✕ ou geste retour. La sélection est abandonnée.
 - **Tap** : sélectionne ou désélectionne un jour.
 - **Appui long** : sélectionne toute la plage entre le dernier jour touché et ce jour. Aucun
   geste de glisser n'est utilisé, car il entrerait en conflit avec le swipe de changement de mois.

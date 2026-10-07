@@ -133,6 +133,10 @@ Chaque lot se termine en rejouant les scénarios concernés de l'étape 3.
 
 ### Lot A — Débloquer les écritures (prioritaire, petit)
 
+> **Sans objet depuis la campagne 1 (2026-10-07)** : B01 et B26 sont infirmés, les écritures
+> fonctionnent déjà (voir [SUIVI_VERIFICATION.md](SUIVI_VERIFICATION.md)). `allDayRange` et son
+> test restent à écrire avec l'`EventMapper` (étape 6). Le lot B devient le premier.
+
 | Défaut | Correctif | Test |
 |---|---|---|
 | B01 | Fin d'un événement all-day = lendemain, dans `createEvent` et `insertConfigEvent`. Une seule fonction pure partagée, par exemple `allDayRange(date)`. | Test unitaire de `allDayRange` |
