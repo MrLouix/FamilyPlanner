@@ -122,7 +122,7 @@ class ConfigRepositoryImpl @Inject constructor(
 
         val parsed = EventMapper.parseConfig(events)
         val meta = parsed.meta
-            ?: return ApiResult.Err(ApiError(ErrorKind.NOT_FOUND, detail = "entrée META absente"))
+            ?: return ApiResult.Err(ApiError(ErrorKind.NOT_FOUND, detail = ConfigRepository.META_MISSING))
         return ApiResult.Ok(AppConfig(configCalendarId, meta, parsed.users, parsed.calendars, parsed.eventTypes))
     }
 

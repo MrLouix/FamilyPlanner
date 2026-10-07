@@ -35,4 +35,9 @@ interface ConfigRepository {
     suspend fun saveEventType(configCalendarId: String, eventType: EventType): ApiResult<Unit>
     /** L'appelant vérifie d'abord que le type n'est utilisé nulle part. */
     suspend fun deleteEventType(configCalendarId: String, typeId: String): ApiResult<Unit>
+
+    companion object {
+        /** Détail de l'erreur de [loadConfig] quand l'agenda existe mais sans entrée `META`. */
+        const val META_MISSING = "META absente"
+    }
 }

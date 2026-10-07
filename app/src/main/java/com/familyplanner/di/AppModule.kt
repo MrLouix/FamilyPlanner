@@ -1,6 +1,8 @@
 package com.familyplanner.di
 
 import com.familyplanner.BuildConfig
+import com.familyplanner.data.cache.LocalCacheManager
+import com.familyplanner.data.session.OfflineSessionSource
 import com.familyplanner.data.google.ApiCallExecutor
 import com.familyplanner.data.google.TokenRefresher
 import com.familyplanner.data.repository.AuthService
@@ -67,4 +69,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindTokenRefresher(impl: AuthService): TokenRefresher
+
+    @Binds
+    abstract fun bindOfflineSessionSource(impl: LocalCacheManager): OfflineSessionSource
 }
