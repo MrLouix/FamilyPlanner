@@ -98,7 +98,8 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
         description = description.orEmpty(),
         role = CalendarRole.fromGoogle(accessRole),
         hidden = hidden == true,
-        backgroundColor = backgroundColor
+        backgroundColor = backgroundColor,
+        ownerEmail = dataOwner?.lowercase()
     )
 
     // -----------------------------------------------------------------------------------------

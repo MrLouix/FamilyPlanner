@@ -49,7 +49,16 @@ class AuthViewModel @Inject constructor(
         session.signOut()
     }
 
+    /** Compte connecté, pour reconnaître les familles qu'il a lui-même créées. */
+    val email: String? get() = session.email
+
     fun chooseFamily(candidate: FamilyCandidate) = viewModelScope.launch { session.chooseFamily(candidate) }
+
+    /** Aucune des familles proposées n'est la bonne : retour à Créer / Rejoindre. */
+    fun declineFamilies() {
+        _join.value = JoinUiState()
+        session.backToFamilyChoice()
+    }
 
     fun checkAgain() = viewModelScope.launch { session.resolveFamily() }
 

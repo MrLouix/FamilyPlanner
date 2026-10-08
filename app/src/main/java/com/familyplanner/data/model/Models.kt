@@ -162,7 +162,9 @@ data class CalendarListItem(
     val description: String,
     val role: CalendarRole?,
     val hidden: Boolean,
-    val backgroundColor: String?
+    val backgroundColor: String?,
+    /** Adresse du propriétaire (agendas secondaires uniquement). */
+    val ownerEmail: String? = null
 )
 
 /** Partage d'un agenda avec un compte Google. */
@@ -172,7 +174,9 @@ data class AclEntry(val email: String, val role: CalendarRole)
 data class FamilyCandidate(
     val configCalendarId: String,
     val familyName: String,
-    val role: CalendarRole?
+    val role: CalendarRole?,
+    /** Créateur de la famille, affiché pour que le membre reconnaisse qui l'invite. */
+    val ownerEmail: String? = null
 )
 
 // --- Multi-sélection (§9.3) : plan calculé AVANT exécution, affiché pour confirmation ---

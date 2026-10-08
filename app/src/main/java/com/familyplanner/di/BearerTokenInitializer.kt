@@ -1,6 +1,6 @@
 package com.familyplanner.di
 
-import android.util.Log
+import com.familyplanner.AppLog
 import com.google.api.client.http.HttpRequest
 import com.google.api.client.http.HttpRequestInitializer
 import javax.inject.Inject
@@ -20,7 +20,7 @@ class BearerTokenInitializer @Inject constructor(
         if (token != null) {
             request.headers.authorization = "Bearer $token"
         } else {
-            Log.w("BearerTokenInitializer", "aucun access token : requête non authentifiée")
+            AppLog.w("BearerTokenInitializer", "aucun access token : requête non authentifiée")
         }
         // Les nouvelles tentatives sont gérées par ApiCallExecutor, pas par le client Google.
         request.numberOfRetries = 0

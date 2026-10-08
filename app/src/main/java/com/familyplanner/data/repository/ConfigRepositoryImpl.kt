@@ -43,7 +43,8 @@ class ConfigRepositoryImpl @Inject constructor(
     private fun CalendarListItem.toCandidate() = FamilyCandidate(
         configCalendarId = googleCalendarId,
         familyName = familyNameFromTitle(summary),
-        role = role
+        role = role,
+        ownerEmail = ownerEmail
     )
 
     override suspend fun createInfrastructure(

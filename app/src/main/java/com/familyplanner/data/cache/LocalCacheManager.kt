@@ -1,7 +1,7 @@
 package com.familyplanner.data.cache
 
 import android.content.Context
-import android.util.Log
+import com.familyplanner.AppLog
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.AppEvent
 import com.familyplanner.data.model.Holiday
@@ -102,14 +102,14 @@ class LocalCacheManager @Inject constructor(
                 tmp.renameTo(file)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "écriture du cache ${file.name}", e)
+            AppLog.w(TAG, "écriture du cache ${file.name}", e)
         }
     }
 
     private fun read(file: File): String? = try {
         if (file.exists()) file.readText() else null
     } catch (e: Exception) {
-        Log.w(TAG, "lecture du cache ${file.name}", e)
+        AppLog.w(TAG, "lecture du cache ${file.name}", e)
         null
     }
 
