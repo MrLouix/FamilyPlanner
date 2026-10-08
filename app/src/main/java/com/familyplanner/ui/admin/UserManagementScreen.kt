@@ -62,11 +62,12 @@ fun UserManagementScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
                     }
                     Text(member.user.googleEmail, style = MaterialTheme.typography.bodySmall)
                     val summary = if (member.isAdmin) "Tous les calendriers" else config.sortedCalendars.mapNotNull { cal ->
-                        member.roles[cal.googleCalendarId]?.let { role -> "${cal.name} (${roleLabel(role)})" }
+                        if (cal.googleCalendarId in member.ownedCalendars) "${cal.name} (créateur)"
+                        else member.roles[cal.googleCalendarId]?.let { role -> "${cal.name} (${roleLabel(role)})" }
                     }.joinToString().ifEmpty { "Aucun accès" }
                     Text(summary, style = MaterialTheme.typography.bodySmall)
                     val isLastAdmin = member.isAdmin && state.adminCount <= 1
-                    if (member.user.googleEmail != viewModel.myEmail && !isLastAdmin) {
+                    if (member.user.googleEmail != viewModel.myEmail && !isLastAdmin && !member.isFamilyOwner) {
                         TextButton(onClick = { removing = member }, enabled = !state.busy) { Text("Retirer") }
                     }
                 }

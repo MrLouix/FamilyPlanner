@@ -103,14 +103,32 @@ class AdminViewModel @Inject constructor(
             val user = existing?.copy(displayName = name) ?: AppUser(UUID.randomUUID().toString(), name, email)
             when (val result = admin.saveMember(config, user, isAdmin, roles)) {
                 is ApiResult.Err -> result.error.userMessage
-                is ApiResult.Ok -> result.value.takeIf { it.isNotEmpty() }
-                    ?.let { "Partages en échec : ${it.joinToString()}. Enregistrez à nouveau pour réessayer." }
-                    .also { if (it == null && existing == null) _state.update { s -> s.copy(info = "$name est invité(e). Envoyez-lui aussi le code d'invitation.") } }
+                is ApiResult.Ok -> {
+                    val info = buildList {
+                        if (existing == null) add("$name est invité(e). Envoyez-lui aussi le code d'invitation.")
+                        if (!isAdmin && result.value.keptAsOwner.isNotEmpty()) add(keptOwnerMessage(name, result.value.keptAsOwner))
+                    }
+                    if (info.isNotEmpty()) _state.update { s -> s.copy(info = info.joinToString("\n")) }
+                    result.value.failures.takeIf { it.isNotEmpty() }
+                        ?.let { "Partages en échec : ${it.joinToString()}. Enregistrez à nouveau pour réessayer." }
+                }
             }
         }
 
     fun removeMember(member: MemberAccess) = mutate("Retrait de ${member.user.displayName}…") { config ->
-        admin.removeMember(config, member.user).errorOrNull()?.userMessage
+        admin.removeMember(config, member.user).errorOrNull()?.userMessage.also {
+            if (it == null && member.ownedCalendars.isNotEmpty()) {
+                val names = config.calendars.filter { c -> c.googleCalendarId in member.ownedCalendars }.map { c -> c.name }
+                _state.update { s -> s.copy(info = keptOwnerMessage(member.user.displayName, names)) }
+            }
+        }
+    }
+
+    /** Explication affichée quand un créateur garde la main sur ses calendriers. */
+    private fun keptOwnerMessage(name: String, calendars: List<String>): String {
+        val list = calendars.joinToString { "« $it »" }
+        return "$name reste propriétaire de $list : il l'a créé, et Google ne permet pas de retirer ce droit à son créateur. " +
+            "Pour qu'il n'ait plus la main, supprimez ce calendrier et recréez-le depuis votre compte."
     }
 
     // ------------------------------------------------------------------ Calendriers

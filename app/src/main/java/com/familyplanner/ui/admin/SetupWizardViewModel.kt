@@ -147,7 +147,7 @@ class SetupWizardViewModel @Inject constructor(
         run("Invitation de $name…") { config ->
             when (val result = admin.saveMember(config, AppUser(UUID.randomUUID().toString(), name, email), isAdmin, roles)) {
                 is ApiResult.Err -> result.error.userMessage
-                is ApiResult.Ok -> result.value.takeIf { it.isNotEmpty() }
+                is ApiResult.Ok -> result.value.failures.takeIf { it.isNotEmpty() }
                     ?.let { "Partages en échec : ${it.joinToString()}. Réessayez depuis Administration > Membres." }
             }
         }

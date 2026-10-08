@@ -136,6 +136,9 @@ fun MemberDialog(
     var name by remember { mutableStateOf(initial?.user?.displayName.orEmpty()) }
     var email by remember { mutableStateOf(initial?.user?.googleEmail.orEmpty()) }
     var isAdmin by remember { mutableStateOf(initial?.isAdmin == true) }
+    val owned = initial?.ownedCalendars.orEmpty()
+    // Le créateur de la famille reste administrateur (propriétaire de l'agenda de config).
+    val adminLocked = lockAdmin || initial?.isFamilyOwner == true
     val roles = remember {
         mutableStateMapOf<String, CalendarRole?>().apply {
             calendars.forEach { put(it.googleCalendarId, initial?.roles?.get(it.googleCalendarId)) }
@@ -148,7 +151,7 @@ fun MemberDialog(
         initial == null && normalizedEmail in existingEmails -> "Ce membre existe déjà"
         else -> null
     }
-    val hasAccess = isAdmin || roles.values.any { it != null }
+    val hasAccess = isAdmin || roles.values.any { it != null } || owned.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Inviter un membre" else "Modifier ${initial.user.displayName}") },
@@ -163,11 +166,15 @@ fun MemberDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isAdmin, onCheckedChange = { isAdmin = it }, enabled = !(lockAdmin && isAdmin))
+                    Checkbox(checked = isAdmin, onCheckedChange = { isAdmin = it }, enabled = !(adminLocked && isAdmin))
                     Text("Administrateur")
                 }
-                if (lockAdmin && isAdmin) {
-                    Text("Dernier administrateur : il ne peut pas être rétrogradé.", style = MaterialTheme.typography.bodySmall)
+                if (adminLocked && isAdmin) {
+                    Text(
+                        if (initial?.isFamilyOwner == true) "Créateur de la famille : il reste administrateur."
+                        else "Dernier administrateur : il ne peut pas être rétrogradé.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 if (isAdmin) {
                     Text("Un administrateur a tous les droits sur tous les calendriers.", style = MaterialTheme.typography.bodySmall)
@@ -179,6 +186,11 @@ fun MemberDialog(
                                 ColorDot(cal.color)
                                 Spacer(Modifier.width(8.dp))
                                 Text(cal.name)
+                            }
+                            // Calendrier créé par ce membre : Google le garde propriétaire.
+                            if (cal.googleCalendarId in owned) {
+                                Text("Propriétaire (créateur de ce calendrier)", style = MaterialTheme.typography.bodySmall)
+                                return@Column
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(null to "Aucun", CalendarRole.READER to "Lecteur", CalendarRole.WRITER to "Éditeur").forEach { (role, label) ->
