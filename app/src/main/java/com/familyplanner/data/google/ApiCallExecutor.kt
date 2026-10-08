@@ -1,6 +1,6 @@
 package com.familyplanner.data.google
 
-import android.util.Log
+import com.familyplanner.AppLog
 import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.http.HttpResponseException
 import kotlinx.coroutines.CancellationException
@@ -32,7 +32,7 @@ class ApiCallExecutor(
     private val tokenRefresher: TokenRefresher,
     private val ioDispatcher: CoroutineDispatcher,
     private val random: Random = Random.Default,
-    private val log: (String) -> Unit = { Log.d(TAG, it) }
+    private val log: (String) -> Unit = { AppLog.d(TAG, it) }
 ) {
     private val permits = Semaphore(MAX_PARALLEL)
 

@@ -60,7 +60,13 @@ fun AppRoot(authViewModel: AuthViewModel = hiltViewModel()) {
             onDismissWarning = authViewModel::dismissCreateWarning,
             onSignOut = authViewModel::signOut
         )
-        is AuthState.ChooseFamily -> ChooseFamilyScreen(current.candidates, authViewModel::chooseFamily, authViewModel::signOut)
+        is AuthState.ChooseFamily -> ChooseFamilyScreen(
+            candidates = current.candidates,
+            myEmail = authViewModel.email,
+            onChoose = authViewModel::chooseFamily,
+            onDecline = authViewModel::declineFamilies,
+            onSignOut = authViewModel::signOut
+        )
         is AuthState.WaitingInvitation -> WaitingInvitationScreen(current.email, authViewModel::checkAgain, authViewModel::signOut)
         is AuthState.SetupIncomplete ->
             if (current.isAdmin) SetupWizardScreen()

@@ -26,12 +26,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.EventType
 import com.familyplanner.ui.common.ColorDot
-import com.familyplanner.ui.common.NameColorDialog
 import com.familyplanner.ui.common.PALETTE
+import com.familyplanner.ui.common.TypeBadge
+import com.familyplanner.ui.common.TypeDialog
 
-/** Types de journée (§9.5) : actifs, puis archivés (repliés). */
+/**
+ * Types de journée (§9.5) : les types génériques, puis ceux propres à chaque calendrier. Dans
+ * chaque groupe, les types actifs, puis les archivés (repliés).
+ */
 @Composable
 fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
@@ -55,13 +60,25 @@ fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel 
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        val (active, archived) = config.eventTypes.partition { it.active }
-        active.forEach { type ->
-            TypeCard(type, retryPending = type.typeId in state.pendingRetitles, enabled = !busy,
-                onEdit = { editing = type }, onArchive = { viewModel.setActive(type, false) },
-                onDelete = { deleting = type }, onRetry = { viewModel.retryRetitle(type.typeId) },
-                canArchive = active.size > 1)
+        val groups = listOf<Pair<String, String?>>("Tous les calendriers" to null) +
+            config.sortedCalendars.map { "Propres à « ${it.name} »" to it.googleCalendarId }
+        groups.forEach { (title, calendarId) ->
+            val types = config.eventTypes.filter { it.calendarId == calendarId && it.active }
+            if (calendarId != null && types.isEmpty()) return@forEach
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                config.calendarById(calendarId)?.let { ColorDot(it.color, size = 12); Spacer(Modifier.width(6.dp)) }
+                Text(title, style = MaterialTheme.typography.titleSmall)
+            }
+            types.forEach { type ->
+                TypeCard(
+                    type, config, retryPending = type.typeId in state.pendingRetitles, enabled = !busy,
+                    canArchive = canArchive(config, type),
+                    onEdit = { editing = type }, onArchive = { viewModel.setActive(type, false) },
+                    onDelete = { deleting = type }, onRetry = { viewModel.retryRetitle(type.typeId) }
+                )
+            }
         }
+        val archived = config.eventTypes.filter { !it.active }
         if (archived.isNotEmpty()) {
             TextButton(onClick = { showArchived = !showArchived }) {
                 Text((if (showArchived) "Masquer" else "Afficher") + " les types archivés (${archived.size})")
@@ -69,9 +86,12 @@ fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel 
             if (showArchived) archived.forEach { type ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ColorDot(type.color, size = 20)
+                        TypeBadge(type.displayCode, config.colorOf(type))
                         Spacer(Modifier.width(12.dp))
-                        Text(type.label, Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(type.label)
+                            Text(scopeLabel(config, type), style = MaterialTheme.typography.bodySmall)
+                        }
                         TextButton(onClick = { viewModel.setActive(type, true) }, enabled = !busy) { Text("Réactiver") }
                         TextButton(onClick = { deleting = type }, enabled = !busy) { Text("Supprimer") }
                     }
@@ -81,17 +101,20 @@ fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel 
     }
 
     if (creating) {
-        NameColorDialog(
-            title = "Nouveau type de journée", nameLabel = "Libellé",
-            initialColor = PALETTE[(config.eventTypes.size + 3) % PALETTE.size], confirmLabel = "Créer",
-            onConfirm = { label, color -> creating = false; viewModel.create(label, color) },
+        TypeDialog(
+            calendars = config.sortedCalendars, initial = null,
+            defaultColor = PALETTE[(config.eventTypes.size + 3) % PALETTE.size],
+            onConfirm = { label, code, calendarId, color, shade ->
+                creating = false
+                viewModel.create(label, code, calendarId, color, shade)
+            },
             onDismiss = { creating = false }
         )
     }
     editing?.let { type ->
-        NameColorDialog(
-            title = "Modifier le type", nameLabel = "Libellé", initialName = type.label, initialColor = type.color,
-            onConfirm = { label, color -> editing = null; viewModel.update(type, label, color) },
+        TypeDialog(
+            calendars = config.sortedCalendars, initial = type, defaultColor = type.color,
+            onConfirm = { label, code, _, color, shade -> editing = null; viewModel.update(type, label, code, color, shade) },
             onDismiss = { editing = null }
         )
     }
@@ -106,17 +129,27 @@ fun EventTypeManagementScreen(onBack: () -> Unit, viewModel: EventTypeViewModel 
     }
 }
 
+private fun scopeLabel(config: AppConfig, type: EventType): String =
+    config.calendarById(type.calendarId)?.let { "Propre à « ${it.name} »" } ?: "Tous les calendriers"
+
+/** Chaque calendrier doit garder au moins un type actif proposé à la saisie. */
+private fun canArchive(config: AppConfig, type: EventType): Boolean =
+    config.calendars.all { cal -> config.activeTypesFor(cal.googleCalendarId).any { it.typeId != type.typeId } }
+
 @Composable
 private fun TypeCard(
-    type: EventType, retryPending: Boolean, enabled: Boolean, canArchive: Boolean,
+    type: EventType, config: AppConfig, retryPending: Boolean, enabled: Boolean, canArchive: Boolean,
     onEdit: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRetry: () -> Unit
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ColorDot(type.color, size = 20)
+                TypeBadge(type.displayCode, config.colorOf(type))
                 Spacer(Modifier.width(12.dp))
                 Text(type.label, style = MaterialTheme.typography.titleMedium)
+            }
+            if (type.code.isBlank()) {
+                Text("Pas de code : modifiez le type pour en choisir un.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Row {
                 TextButton(onClick = onEdit, enabled = enabled) { Text("Modifier") }

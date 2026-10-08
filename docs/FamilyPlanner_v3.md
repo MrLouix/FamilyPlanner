@@ -99,6 +99,7 @@ Le titre Google de l'entrée est lisible pour faciliter le diagnostic (ex. `[Con
 | `holidaysCalId` | `xxx@group.calendar.google.com` | Agenda des congés collectifs |
 | `publicHolidaysCalId` | `fr.french#holiday@group.v.calendar.google.com` | Agenda public des jours fériés |
 | `setupCompleted` | `true` / `false` | Assistant terminé ? |
+| `schoolZone` | `A` | Zone de vacances scolaires importée (absente : aucune) |
 
 **USER_DEF** : un membre. ID d'événement : `fpu` + UUID sans tirets.
 
@@ -125,8 +126,14 @@ SHA-256 du `googleCalendarId`. Cet ID déterministe empêche toute entrée en do
 |---|---|
 | `typeId` | UUID |
 | `label` | `Matin travail` |
-| `color` | `#34A853` |
+| `color` | `#34A853` (type générique) |
 | `active` | `true` / `false` (`false` = archivé) |
+| `code` | `TT` : 1 ou 2 caractères visibles (lettre, chiffre, symbole ou emoji), affiché dans la bande de la grille |
+| `calendarId` | Absent : type **générique**, commun à tous les calendriers. Sinon, type **propre** à ce calendrier |
+| `shade` | Type propre : indice (0 à 5) d'une nuance de la couleur du calendrier, du plus clair au plus foncé. La couleur suit celle du calendrier. |
+
+Un calendrier propose à la saisie ses types propres et les types génériques. La suppression d'un
+calendrier supprime ses types propres.
 
 ### 4.2 Agendas applicatifs (calendriers)
 
@@ -195,7 +202,17 @@ d'agendas est propre à chaque utilisateur.
   all-day qui peut couvrir **plusieurs jours** (ex. « Fermeture été », du 3 au 21 août). Clés :
   `app=familyplanner`, `entry=HOLIDAY`, `v=1`. Le titre de l'événement est le libellé du congé.
 
-Ces deux sources servent à :
+- **Vacances scolaires** : l'admin choisit la zone (A, B ou C) dans l'assistant ou dans
+  l'administration. L'application lit le calendrier officiel (jeu de données
+  `fr-en-calendrier-scolaire` de l'Éducation nationale) et importe les périodes de la zone dans
+  l'agenda des congés collectifs, avec `kind=SCHOOL`, `zone=<zone>` et un ID déterministe (`fps` +
+  hachage) : réimporter ne crée pas de doublon, changer de zone remplace les périodes. Les membres
+  ne lisent que Google. Les dates de l'API sont des minuits de Paris ; la fin est le jour de
+  reprise, exclu. Seules les lignes « Élèves » (ou sans population) sont retenues.
+  Les vacances scolaires sont signalées (repère orange en haut de la case), mais ne sont pas des
+  jours chômés : l'option « ignorer fériés et congés » de la multi-sélection ne les saute pas.
+
+Ces sources servent à :
 - marquer les jours dans la grille mensuelle et le récapitulatif ;
 - afficher leur libellé dans la feuille du jour ;
 - proposer l'option « ignorer fériés et congés collectifs » en multi-sélection.
@@ -903,7 +920,6 @@ Les éléments suivants sont volontairement exclus pour privilégier la robustes
 - plusieurs familles actives en même temps sur une installation ;
 - événements à l'heure ;
 - catégories de types de journée ;
-- types de journée propres à un calendrier ;
 - export ou sauvegarde des données ;
 - publication sur le Play Store.
 
@@ -927,6 +943,8 @@ Les éléments suivants sont volontairement exclus pour privilégier la robustes
 | D10 | Catégories | Supprimées | Aucune fonctionnalité ne les utilisait. |
 | D11 | Distribution | APK, projet Google Cloud en production non vérifié | Évite l'expiration à 7 jours et la vérification Google. |
 | D12 | Opérations par lot | Requêtes individuelles en parallèle (4 max) ; requêtes batch HTTP abandonnées | Le batch n'économise aucun quota, complique la gestion des erreurs jour par jour, et le respect de `If-Match` à l'intérieur d'un batch n'est pas garanti. |
+| D14 | Types propres à un calendrier (2026-10-08) | Types génériques conservés ; un type peut être propre à un calendrier, sa couleur est une nuance de celle du calendrier ; chaque type a un code de 2 caractères affiché dans la bande | Lisibilité de la grille, besoins différents selon les calendriers |
+| D15 | Vacances scolaires (2026-10-08) | Zone A/B/C choisie par l'admin, périodes importées dans l'agenda des congés collectifs depuis l'open data de l'Éducation nationale | Rien à saisir ; Google reste la seule source lue par les membres |
 | D13 | Stack | Mise à niveau et allègement (§13.1, §17.4) | Projet qui ne compilait plus, versions vieilles de 2 ans, dépendances inutiles. |
 
 ### 17.2 Corrections techniques apportées aux versions précédentes

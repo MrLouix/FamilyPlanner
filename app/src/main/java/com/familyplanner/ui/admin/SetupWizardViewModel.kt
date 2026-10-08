@@ -23,6 +23,8 @@ import javax.inject.Inject
 data class WizardState(
     val step: Int = 1,
     val familyName: String = "",
+    /** Zone de vacances scolaires choisie à l'étape 1 (`null` : aucune). */
+    val schoolZone: String? = null,
     val config: AppConfig? = null,
     val busyMessage: String? = null,
     val error: String? = null,
@@ -51,7 +53,7 @@ class SetupWizardViewModel @Inject constructor(
     /** Reprise : l'étape est déduite de ce qui existe déjà dans la config. */
     private fun initialState(): WizardState {
         val config = session.config.value ?: return WizardState()
-        return WizardState(step = resumeStep(config), familyName = config.meta.familyName, config = config)
+        return WizardState(step = resumeStep(config), familyName = config.meta.familyName, schoolZone = config.meta.schoolZone, config = config)
     }
 
     private fun resumeStep(config: AppConfig) = when {
@@ -61,6 +63,8 @@ class SetupWizardViewModel @Inject constructor(
     }
 
     fun setFamilyName(name: String) = _state.update { it.copy(familyName = name.take(40)) }
+
+    fun setSchoolZone(zone: String?) = _state.update { it.copy(schoolZone = zone) }
 
     fun cancelCreation() = session.backToFamilyChoice()
 
@@ -81,11 +85,26 @@ class SetupWizardViewModel @Inject constructor(
             is ApiResult.Ok -> {
                 session.rememberFamily(result.value)
                 if (reload(result.value)) {
-                    _state.update { it.copy(busyMessage = null, info = "Agendas créés avec succès") }
+                    importSchoolHolidays()
+                    _state.update { it.copy(busyMessage = null, info = (it.info?.let { i -> "$i\n" } ?: "") + "Agendas créés avec succès") }
                 }
             }
             is ApiResult.Err -> _state.update { it.copy(busyMessage = null, error = result.error.userMessage) }
         }
+    }
+
+    /** Vacances scolaires de la zone choisie : un échec n'empêche pas de continuer. */
+    private suspend fun importSchoolHolidays() {
+        val config = _state.value.config ?: return
+        val zone = _state.value.schoolZone
+        if (zone == config.meta.schoolZone) return
+        _state.update { it.copy(busyMessage = "Import des vacances scolaires (zone $zone)…") }
+        val info = when (val result = admin.applySchoolZone(config, zone)) {
+            is ApiResult.Ok -> "${result.value} période(s) de vacances scolaires importée(s)."
+            is ApiResult.Err -> "Vacances scolaires non importées (${result.error.userMessage}). Réessayez depuis Administration > Congés."
+        }
+        reload()
+        _state.update { it.copy(info = info) }
     }
 
     private suspend fun reload(configId: String? = _state.value.config?.configCalendarId): Boolean {
@@ -115,9 +134,9 @@ class SetupWizardViewModel @Inject constructor(
         admin.createCalendar(config, name, color, otherAdminEmails = emptyList()).errorOrNull()?.userMessage
     }
 
-    fun addType(label: String, color: String) = run("Création du type…") { config ->
-        configRepository.saveEventType(config.configCalendarId, EventType(UUID.randomUUID().toString(), label, color, active = true))
-            .errorOrNull()?.userMessage
+    fun addType(label: String, code: String, calendarId: String?, color: String, shade: Int?) = run("Création du type…") { config ->
+        val type = EventType(UUID.randomUUID().toString(), label, color, active = true, code = code, calendarId = calendarId, shade = shade)
+        configRepository.saveEventType(config.configCalendarId, type).errorOrNull()?.userMessage
     }
 
     fun deleteType(type: EventType) = run("Suppression du type…") { config ->
@@ -128,7 +147,7 @@ class SetupWizardViewModel @Inject constructor(
         run("Invitation de $name…") { config ->
             when (val result = admin.saveMember(config, AppUser(UUID.randomUUID().toString(), name, email), isAdmin, roles)) {
                 is ApiResult.Err -> result.error.userMessage
-                is ApiResult.Ok -> result.value.takeIf { it.isNotEmpty() }
+                is ApiResult.Ok -> result.value.failures.takeIf { it.isNotEmpty() }
                     ?.let { "Partages en échec : ${it.joinToString()}. Réessayez depuis Administration > Membres." }
             }
         }
@@ -145,6 +164,13 @@ class SetupWizardViewModel @Inject constructor(
 
     companion object {
         /** Suggestions modifiables de l'étape 4. */
-        val SUGGESTED_TYPES = listOf("Travail" to "#4285F4", "Télétravail" to "#34A853", "Congé" to "#FBBC05")
+        val SUGGESTED_TYPES = listOf(
+            SuggestedType("Travail", "T", "#4285F4"),
+            SuggestedType("Télétravail", "TT", "#34A853"),
+            SuggestedType("Congé", "C", "#FBBC05")
+        )
     }
 }
+
+/** Type proposé à l'étape 4, générique et modifiable. */
+data class SuggestedType(val label: String, val code: String, val color: String)

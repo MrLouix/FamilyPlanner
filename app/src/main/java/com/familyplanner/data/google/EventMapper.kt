@@ -47,6 +47,7 @@ object EventMapper {
     const val ENTRY_HOLIDAY = "HOLIDAY"
 
     const val META_EVENT_ID = "fpmeta"
+    const val KIND_SCHOOL = "SCHOOL"
 
     private val ID_DATE = DateTimeFormatter.ofPattern("yyyyMMdd")
 
@@ -62,10 +63,10 @@ object EventMapper {
     fun typeEventId(typeId: String): String = "fpt" + typeId.replace("-", "").lowercase()
 
     /** `fpc` + 32 premiers caractères hexadécimaux du SHA-256 du `googleCalendarId`. */
-    fun calendarDefEventId(googleCalendarId: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(googleCalendarId.toByteArray())
-        return "fpc" + digest.joinToString("") { "%02x".format(it) }.take(32)
-    }
+    fun calendarDefEventId(googleCalendarId: String): String = "fpc" + sha256Hex(googleCalendarId).take(32)
+
+    private fun sha256Hex(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     // ---------------------------------------------------------------------------------------
     // Dates all-day
@@ -182,31 +183,39 @@ object EventMapper {
     // Jours fériés et congés collectifs (§4.3)
     // ---------------------------------------------------------------------------------------
 
+    /** Vacances scolaires : `fps` + 32 caractères du SHA-256 de la zone, des dates et du libellé. */
+    fun schoolHolidayEventId(holiday: Holiday): String =
+        "fps" + sha256Hex("${holiday.zone}|${holiday.start}|${holiday.endInclusive}|${holiday.label}").take(32)
+
     fun collectiveHolidayEvent(holiday: Holiday): Event {
         val (start, end) = allDayRange(holiday.start, holiday.endInclusive)
+        val props = mutableMapOf(K_APP to APP, K_ENTRY to ENTRY_HOLIDAY, K_VERSION to VERSION)
+        if (holiday.source == HolidaySource.SCHOOL) {
+            props["kind"] = KIND_SCHOOL
+            holiday.zone?.let { props["zone"] = it }
+        }
         return Event()
             .setStart(start)
             .setEnd(end)
             .setSummary(holiday.label)
             .setTransparency("transparent")
             .setReminders(noReminders())
-            .setExtendedProperties(
-                privateProperties(
-                    mapOf(K_APP to APP, K_ENTRY to ENTRY_HOLIDAY, K_VERSION to VERSION)
-                )
-            )
+            .setExtendedProperties(privateProperties(props))
     }
 
     fun toCollectiveHoliday(event: Event): Holiday? {
         if (event.status == "cancelled") return null
-        if (!isApp(privateProps(event), ENTRY_HOLIDAY)) return null
+        val props = privateProps(event)
+        if (!isApp(props, ENTRY_HOLIDAY)) return null
         val start = readDate(event.start) ?: return null
+        val school = props["kind"] == KIND_SCHOOL
         return Holiday(
-            label = event.summary.orEmpty().ifBlank { "Congé collectif" },
+            label = event.summary.orEmpty().ifBlank { if (school) "Vacances scolaires" else "Congé collectif" },
             start = start,
             endInclusive = readEndInclusive(event) ?: start,
-            source = HolidaySource.COLLECTIVE,
-            googleEventId = event.id
+            source = if (school) HolidaySource.SCHOOL else HolidaySource.COLLECTIVE,
+            googleEventId = event.id,
+            zone = props["zone"]
         )
     }
 
@@ -259,6 +268,7 @@ object EventMapper {
             put("holidaysCalId", meta.holidaysCalId)
             meta.publicHolidaysCalId?.let { put("publicHolidaysCalId", it) }
             put("setupCompleted", meta.setupCompleted.toString())
+            meta.schoolZone?.let { put("schoolZone", it) }
         }
     )
 
@@ -274,7 +284,15 @@ object EventMapper {
 
     fun eventTypeEvent(type: EventType): Event = configEvent(
         "[Config] Type – ${type.label}", ENTRY_TYPE,
-        mapOf("typeId" to type.typeId, "label" to type.label, "color" to type.color, "active" to type.active.toString())
+        buildMap {
+            put("typeId", type.typeId)
+            put("label", type.label)
+            put("color", type.color)
+            put("active", type.active.toString())
+            put("code", type.code)
+            type.calendarId?.let { put("calendarId", it) }
+            type.shade?.let { put("shade", it.toString()) }
+        }
     )
 
     /** Contenu de l'agenda de configuration, avant assemblage en `AppConfig`. */
@@ -304,7 +322,8 @@ object EventMapper {
                         holidaysCalId = holidaysCalId,
                         publicHolidaysCalId = p["publicHolidaysCalId"]?.ifBlank { null },
                         setupCompleted = p["setupCompleted"] == "true",
-                        schemaVersion = p[K_VERSION]?.toIntOrNull() ?: 1
+                        schemaVersion = p[K_VERSION]?.toIntOrNull() ?: 1,
+                        schoolZone = p["schoolZone"]?.ifBlank { null }
                     )
                 }
                 ENTRY_USER -> {
@@ -326,7 +345,10 @@ object EventMapper {
                         typeId = p["typeId"] ?: continue,
                         label = p["label"] ?: continue,
                         color = p["color"]?.takeIf { isValidColor(it) } ?: DEFAULT_COLOR,
-                        active = p["active"] != "false"
+                        active = p["active"] != "false",
+                        code = p["code"].orEmpty(),
+                        calendarId = p["calendarId"]?.ifBlank { null },
+                        shade = p["shade"]?.toIntOrNull()
                     )
                 }
             }

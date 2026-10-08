@@ -103,14 +103,32 @@ class AdminViewModel @Inject constructor(
             val user = existing?.copy(displayName = name) ?: AppUser(UUID.randomUUID().toString(), name, email)
             when (val result = admin.saveMember(config, user, isAdmin, roles)) {
                 is ApiResult.Err -> result.error.userMessage
-                is ApiResult.Ok -> result.value.takeIf { it.isNotEmpty() }
-                    ?.let { "Partages en échec : ${it.joinToString()}. Enregistrez à nouveau pour réessayer." }
-                    .also { if (it == null && existing == null) _state.update { s -> s.copy(info = "$name est invité(e). Envoyez-lui aussi le code d'invitation.") } }
+                is ApiResult.Ok -> {
+                    val info = buildList {
+                        if (existing == null) add("$name est invité(e). Envoyez-lui aussi le code d'invitation.")
+                        if (!isAdmin && result.value.keptAsOwner.isNotEmpty()) add(keptOwnerMessage(name, result.value.keptAsOwner))
+                    }
+                    if (info.isNotEmpty()) _state.update { s -> s.copy(info = info.joinToString("\n")) }
+                    result.value.failures.takeIf { it.isNotEmpty() }
+                        ?.let { "Partages en échec : ${it.joinToString()}. Enregistrez à nouveau pour réessayer." }
+                }
             }
         }
 
     fun removeMember(member: MemberAccess) = mutate("Retrait de ${member.user.displayName}…") { config ->
-        admin.removeMember(config, member.user).errorOrNull()?.userMessage
+        admin.removeMember(config, member.user).errorOrNull()?.userMessage.also {
+            if (it == null && member.ownedCalendars.isNotEmpty()) {
+                val names = config.calendars.filter { c -> c.googleCalendarId in member.ownedCalendars }.map { c -> c.name }
+                _state.update { s -> s.copy(info = keptOwnerMessage(member.user.displayName, names)) }
+            }
+        }
+    }
+
+    /** Explication affichée quand un créateur garde la main sur ses calendriers. */
+    private fun keptOwnerMessage(name: String, calendars: List<String>): String {
+        val list = calendars.joinToString { "« $it »" }
+        return "$name reste propriétaire de $list : il l'a créé, et Google ne permet pas de retirer ce droit à son créateur. " +
+            "Pour qu'il n'ait plus la main, supprimez ce calendrier et recréez-le depuis votre compte."
     }
 
     // ------------------------------------------------------------------ Calendriers
@@ -151,9 +169,9 @@ class AdminViewModel @Inject constructor(
     fun loadHolidays(year: Int = _state.value.holidaysYear) = viewModelScope.launch {
         val config = config.value ?: return@launch
         _state.update { it.copy(holidaysYear = year, holidays = null) }
-        val result = calendars.getHolidays(config.meta.holidaysCalId, null, LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
+        val result = calendars.getHolidays(config.meta.holidaysCalId, config.meta.publicHolidaysCalId, LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
         when (result) {
-            is ApiResult.Ok -> _state.update { it.copy(holidays = result.value.filter { h -> h.source == HolidaySource.COLLECTIVE }.sortedBy { h -> h.start }) }
+            is ApiResult.Ok -> _state.update { it.copy(holidays = result.value.sortedBy { h -> h.start }) }
             is ApiResult.Err -> _state.update { it.copy(holidays = emptyList(), error = result.error.userMessage) }
         }
     }
@@ -169,8 +187,23 @@ class AdminViewModel @Inject constructor(
             .also { loadHolidays() }
     }
 
+    /** Zone de vacances scolaires : les vacances de la zone sont importées dans les congés collectifs. */
+    fun setSchoolZone(zone: String?) = mutate(
+        if (zone == null) "Retrait des vacances scolaires…" else "Import des vacances scolaires (zone $zone)…",
+        reloadMembers = false
+    ) { config ->
+        when (val result = admin.applySchoolZone(config, zone)) {
+            is ApiResult.Ok -> null.also {
+                _state.update { s -> s.copy(info = if (zone == null) "Vacances scolaires retirées." else "${result.value} période(s) de vacances scolaires (zone $zone).") }
+                loadHolidays()
+            }
+            is ApiResult.Err -> "Import impossible : ${result.error.userMessage}"
+        }
+    }
+
     fun setPublicHolidaysCalendar(calendarId: String?) = mutate("Enregistrement…", reloadMembers = false) { config ->
         configRepository.saveMeta(config.configCalendarId, config.meta.copy(publicHolidaysCalId = calendarId)).errorOrNull()?.userMessage
+            .also { if (it == null) loadHolidays() }
     }
 
     companion object {

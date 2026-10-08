@@ -1,7 +1,17 @@
 package com.familyplanner.ui.calendar
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import com.familyplanner.ui.common.contentColorFor
+import com.familyplanner.ui.common.parseColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -122,7 +132,7 @@ fun MonthlyCalendarScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (selection.active) {
-                MultiDayActionBar(batch, selection.dates.size, context.writableCalendars, context.config.eventTypes, viewModel)
+                MultiDayActionBar(batch, selection.dates.size, context.writableCalendars, context.config, viewModel)
             }
         },
         topBar = {
@@ -154,14 +164,18 @@ fun MonthlyCalendarScreen(
                         IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
                         }
-                        Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.titleMedium)
+                        // Toucher le mois ramène à aujourd'hui
+                        Text(
+                            formatMonthYear(monthOf(pagerState.currentPage)),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
+                            modifier = Modifier.clickable { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }
+                        )
                         IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
                         }
                     }
                 },
                 actions = {
-                    TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }) { Text("Auj.") }
                     if (context.writableCalendars.isNotEmpty() && !context.offline) {
                         IconButton(onClick = { viewModel.enterSelection() }) { Icon(Icons.Default.CheckCircle, "Multi-sélection") }
                     }
@@ -204,6 +218,7 @@ fun MonthlyCalendarScreen(
             if (context.visibleCalendars.isEmpty()) {
                 Text("Aucun calendrier affiché. Modifiez le filtre ou demandez un accès à l'administrateur.", Modifier.padding(16.dp))
             }
+            CalendarLegend(context.visibleCalendars, showSchool = context.config.meta.schoolZone != null)
             PullToRefreshBox(
                 isRefreshing = status.loading,
                 onRefresh = viewModel::refresh,
@@ -228,7 +243,6 @@ fun MonthlyCalendarScreen(
                     )
                 }
             }
-            if (!selection.active) CalendarLegend(context.visibleCalendars)
         }
     }
 
@@ -255,16 +269,35 @@ fun MonthlyCalendarScreen(
     }
 }
 
-/** Ordre des bandes, de haut en bas. */
+/**
+ * Légende en haut de l'écran : un calendrier par pastille, à sa couleur, numérotée dans l'ordre
+ * des bandes de chaque case (de haut en bas).
+ */
 @Composable
-private fun CalendarLegend(calendars: List<AppCalendar>) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Bandes : ", style = MaterialTheme.typography.labelSmall)
+private fun CalendarLegend(calendars: List<AppCalendar>, showSchool: Boolean) {
+    if (calendars.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         calendars.forEachIndexed { index, calendar ->
-            if (index > 0) Text(" / ", style = MaterialTheme.typography.labelSmall)
-            ColorDot(calendar.color, size = 8)
-            Spacer(Modifier.width(2.dp))
-            Text(calendar.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            val background = parseColor(calendar.color)
+            Text(
+                "${index + 1}  ${calendar.name}",
+                color = contentColorFor(background),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.background(background, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+        if (showSchool) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(16.dp).height(4.dp).background(SCHOOL_HOLIDAY_COLOR))
+                Spacer(Modifier.width(4.dp))
+                Text("Vacances scolaires", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

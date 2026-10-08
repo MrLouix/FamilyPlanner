@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import dagger.hilt.android.qualifiers.ApplicationContext
-import android.util.Log
+import com.familyplanner.AppLog
 import com.familyplanner.data.google.ApiResult
 import com.familyplanner.data.google.ErrorKind
 import com.familyplanner.data.model.AppConfig
@@ -34,7 +34,7 @@ sealed class AuthState {
     data class NeedsCalendarPermission(val pendingIntent: PendingIntent) : AuthState()
     /** Aucune famille trouvée → écran Créer / Rejoindre. */
     data class NoFamily(val email: String) : AuthState()
-    /** Ajout : plusieurs familles trouvées, l'utilisateur choisit (§8.1). */
+    /** Famille(s) trouvée(s) : l'utilisateur choisit et confirme, même s'il n'y en a qu'une (§8.1). */
     data class ChooseFamily(val candidates: List<FamilyCandidate>) : AuthState()
     /** Config trouvée mais pas de USER_DEF pour ce compte. */
     data class WaitingInvitation(val email: String) : AuthState()
@@ -121,7 +121,11 @@ class SessionManager @Inject constructor(
         if (auth.currentIdentity == null) _state.value = AuthState.Idle else authorizeAndResolve()
     }
 
-    /** §8.1 : famille mémorisée, sinon recherche par marqueur. */
+    /**
+     * §8.1 : famille mémorisée, sinon recherche par marqueur. Une famille découverte n'est jamais
+     * chargée sans confirmation, même seule : n'importe quel compte Google peut partager un agenda
+     * portant le marqueur, et l'utilisateur doit reconnaître son créateur.
+     */
     suspend fun resolveFamily() {
         _state.value = AuthState.Loading
         val remembered = preferences.configCalendarId()
@@ -131,11 +135,8 @@ class SessionManager @Inject constructor(
         }
         when (val found = configRepository.discoverFamilies()) {
             is ApiResult.Err -> fail(found)
-            is ApiResult.Ok -> when (found.value.size) {
-                0 -> _state.value = AuthState.NoFamily(email.orEmpty())
-                1 -> loadFamily(found.value.single().configCalendarId)
-                else -> _state.value = AuthState.ChooseFamily(found.value)
-            }
+            is ApiResult.Ok -> _state.value =
+                if (found.value.isEmpty()) AuthState.NoFamily(email.orEmpty()) else AuthState.ChooseFamily(found.value)
         }
     }
 
@@ -144,10 +145,10 @@ class SessionManager @Inject constructor(
     /** Recherche par marqueur, utilisée par « Rejoindre une famille ». */
     suspend fun discoverFamilies(): ApiResult<List<FamilyCandidate>> = configRepository.discoverFamilies()
 
-    /** Code d'invitation = ID de l'agenda de config (§8.2). */
+    /** Code d'invitation = ID de l'agenda de config (§8.2). La famille trouvée est à confirmer. */
     suspend fun joinWithCode(code: String): ApiResult<FamilyCandidate> {
         val joined = configRepository.joinWithCode(code)
-        if (joined is ApiResult.Ok) loadFamily(joined.value.configCalendarId)
+        if (joined is ApiResult.Ok) _state.value = AuthState.ChooseFamily(listOf(joined.value))
         return joined
     }
 
@@ -276,7 +277,7 @@ class SessionManager @Inject constructor(
     val session: Session? get() = (_state.value as? AuthState.Ready)?.session
 
     private suspend fun fail(result: ApiResult.Err) {
-        Log.w(TAG, "résolution de la famille : ${result.error}")
+        AppLog.w(TAG, "résolution de la famille : ${result.error}")
         if (result.error.kind == ErrorKind.NETWORK && tryOffline()) return
         _state.value = AuthState.Error(result.error.userMessage, retryable = true)
     }

@@ -56,15 +56,19 @@ class EventTypeViewModel @Inject constructor(
         _state.update { it.copy(busyMessage = null, error = result.errorOrNull()?.userMessage ?: it.error) }
     }
 
-    fun create(label: String, color: String) = save("Création du type…", EventType(UUID.randomUUID().toString(), label, color, active = true))
+    /** [calendarId] `null` : type générique ; sinon type propre à ce calendrier, coloré par [shade]. */
+    fun create(label: String, code: String, calendarId: String?, color: String, shade: Int?) = save(
+        "Création du type…",
+        EventType(UUID.randomUUID().toString(), label, color, active = true, code = code, calendarId = calendarId, shade = shade)
+    )
 
     /**
      * Renommer met à jour, par lot, le titre Google des saisies de ce type à partir
      * d'aujourd'hui. Les saisies passées gardent l'ancien titre (§9.5).
      */
-    fun update(type: EventType, label: String, color: String) {
+    fun update(type: EventType, label: String, code: String, color: String, shade: Int?) {
         val renamed = label != type.label
-        save("Enregistrement…", type.copy(label = label, color = color)) {
+        save("Enregistrement…", type.copy(label = label, code = code, color = color, shade = shade)) {
             if (renamed) retitle(type.typeId, label)
         }
     }
@@ -76,7 +80,7 @@ class EventTypeViewModel @Inject constructor(
 
     private suspend fun retitle(typeId: String, label: String) {
         val config = config.value ?: return
-        val ids = config.calendars.map { it.googleCalendarId }
+        val ids = calendarsOf(config, typeId)
         batch.retitleFrom(typeId, label, LocalDate.now(), ids).collect { progress ->
             when (progress) {
                 is BatchProgress.Running -> _state.update { it.copy(retitle = progress) }
@@ -93,6 +97,12 @@ class EventTypeViewModel @Inject constructor(
         }
     }
 
+    /** Calendriers où un type peut être saisi : tous pour un type générique, sinon le sien. */
+    private fun calendarsOf(config: AppConfig, typeId: String): List<String> {
+        val type = config.typeById(typeId)
+        return config.calendars.map { it.googleCalendarId }.filter { type == null || type.appliesTo(it) }
+    }
+
     /** Archiver (action par défaut) : le type n'est plus proposé, les saisies restent affichées. */
     fun setActive(type: EventType, active: Boolean) =
         save(if (active) "Réactivation…" else "Archivage…", type.copy(active = active))
@@ -101,7 +111,7 @@ class EventTypeViewModel @Inject constructor(
     fun delete(type: EventType) = viewModelScope.launch {
         val config = config.value ?: return@launch
         _state.update { it.copy(busyMessage = "Recherche des saisies de ce type…", error = null, info = null) }
-        val count = calendars.countEventsByType(config.calendars.map { it.googleCalendarId }, type.typeId)
+        val count = calendars.countEventsByType(calendarsOf(config, type.typeId), type.typeId)
         val error = when {
             count is ApiResult.Err -> count.error.userMessage
             (count as ApiResult.Ok).value > 0 -> "Utilisé par ${count.value} jour(s), archivez-le plutôt."

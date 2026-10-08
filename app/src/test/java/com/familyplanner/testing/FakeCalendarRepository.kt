@@ -90,11 +90,31 @@ class FakeCalendarRepository : GoogleCalendarRepository {
     override suspend fun createCalendar(name: String, description: String): ApiResult<String> = TODO()
     override suspend fun renameCalendar(googleCalendarId: String, newName: String): ApiResult<Unit> = TODO()
     override suspend fun deleteCalendar(googleCalendarId: String): ApiResult<Unit> = TODO()
-    override suspend fun listMyCalendars(): ApiResult<List<CalendarListItem>> = TODO()
+    /** Agendas visibles et propriétaire de leurs données (`dataOwner`). */
+    val calendarOwners = mutableMapOf<String, String>()
+    /** googleCalendarId → (e-mail → rôle). */
+    val acl = mutableMapOf<String, MutableMap<String, CalendarRole>>()
+
+    override suspend fun listMyCalendars(): ApiResult<List<CalendarListItem>> = ApiResult.Ok(
+        calendarOwners.map { (id, owner) -> CalendarListItem(id, id, "", CalendarRole.OWNER, false, null, ownerEmail = owner) }
+    )
+
+    /** Comme Google : le droit du propriétaire des données ne peut être ni changé ni retiré. */
+    override suspend fun setAcl(googleCalendarId: String, email: String, role: CalendarRole): ApiResult<Unit> {
+        if (calendarOwners[googleCalendarId] == email) return err(ErrorKind.FORBIDDEN)
+        acl.getOrPut(googleCalendarId) { mutableMapOf() }[email] = role
+        return ApiResult.Ok(Unit)
+    }
+
+    override suspend fun removeAcl(googleCalendarId: String, email: String): ApiResult<Unit> {
+        if (calendarOwners[googleCalendarId] == email) return err(ErrorKind.FORBIDDEN)
+        acl[googleCalendarId]?.remove(email)
+        return ApiResult.Ok(Unit)
+    }
     override suspend fun subscribe(googleCalendarId: String, color: String?, hidden: Boolean): ApiResult<CalendarListItem> = TODO()
     override suspend fun saveCollectiveHoliday(collectiveCalId: String, holiday: Holiday): ApiResult<Unit> = TODO()
     override suspend fun deleteCollectiveHoliday(collectiveCalId: String, googleEventId: String): ApiResult<Unit> = TODO()
-    override suspend fun listAcl(googleCalendarId: String): ApiResult<List<AclEntry>> = TODO()
-    override suspend fun setAcl(googleCalendarId: String, email: String, role: CalendarRole): ApiResult<Unit> = TODO()
-    override suspend fun removeAcl(googleCalendarId: String, email: String): ApiResult<Unit> = TODO()
+    override suspend fun listAcl(googleCalendarId: String): ApiResult<List<AclEntry>> =
+        ApiResult.Ok(acl[googleCalendarId].orEmpty().map { (email, role) -> AclEntry(email, role) } +
+            listOfNotNull(calendarOwners[googleCalendarId]?.let { AclEntry(it, CalendarRole.OWNER) }))
 }

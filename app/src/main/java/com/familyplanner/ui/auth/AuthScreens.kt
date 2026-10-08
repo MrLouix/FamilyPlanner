@@ -112,24 +112,57 @@ fun JoinOrCreateScreen(
         AlertDialog(
             onDismissRequest = onDismissWarning,
             title = { Text("Famille déjà accessible") },
-            text = { Text("Vous avez déjà accès à la famille « ${existing.familyName} ». Voulez-vous plutôt la rejoindre ?") },
+            text = { Text(
+                "Vous avez déjà accès à la famille « ${existing.familyName} »" +
+                    (existing.ownerEmail?.let { ", créée par $it" } ?: "") +
+                    ". Voulez-vous plutôt la rejoindre ?"
+            ) },
             confirmButton = { TextButton(onClick = { onJoinExisting(existing) }) { Text("La rejoindre") } },
             dismissButton = { TextButton(onClick = onConfirmCreate) { Text("Créer quand même") } }
         )
     }
 }
 
-/** Plusieurs familles trouvées : une seule est active par installation (§8.1). */
+/**
+ * Famille(s) trouvée(s) : une seule est active par installation (§8.1). Le créateur est affiché
+ * pour que l'utilisateur ne rejoigne qu'une famille dont il connaît l'administrateur.
+ */
 @Composable
-fun ChooseFamilyScreen(candidates: List<FamilyCandidate>, onChoose: (FamilyCandidate) -> Unit, onSignOut: () -> Unit) {
+fun ChooseFamilyScreen(
+    candidates: List<FamilyCandidate>,
+    myEmail: String?,
+    onChoose: (FamilyCandidate) -> Unit,
+    onDecline: () -> Unit,
+    onSignOut: () -> Unit
+) {
     ScreenColumn {
-        Text("Choisissez votre famille", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            if (candidates.size == 1) "Rejoindre cette famille ?" else "Choisissez votre famille",
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Text(
+            "Ne rejoignez une famille que si vous connaissez la personne qui l'a créée.",
+            textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium
+        )
         candidates.forEach { candidate ->
             Card(Modifier.fillMaxWidth().clickable { onChoose(candidate) }) {
-                Text(candidate.familyName, Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(candidate.familyName, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        when (val owner = candidate.ownerEmail) {
+                            null -> "Créateur inconnu"
+                            myEmail -> "Créée par vous"
+                            else -> "Créée par $owner"
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
         HorizontalDivider()
+        TextButton(onClick = onDecline) {
+            Text(if (candidates.size == 1) "Ce n'est pas ma famille" else "Aucune de ces familles")
+        }
         TextButton(onClick = onSignOut) { Text("Changer de compte") }
     }
 }

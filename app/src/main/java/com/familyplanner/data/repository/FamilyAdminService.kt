@@ -8,6 +8,10 @@ import com.familyplanner.data.model.AppCalendar
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.AppUser
 import com.familyplanner.data.model.CalendarRole
+import com.familyplanner.data.model.HolidaySource
+import com.familyplanner.data.google.EventMapper
+import com.familyplanner.data.holidays.SchoolHolidaysSource
+import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -18,7 +22,22 @@ import javax.inject.Singleton
 data class MemberAccess(
     val user: AppUser,
     val isAdmin: Boolean,
-    val roles: Map<String, CalendarRole>    // googleCalendarId → rôle
+    val roles: Map<String, CalendarRole>,   // googleCalendarId → rôle
+    /**
+     * Calendriers créés par ce membre. Google en fait leur propriétaire définitif : ce droit ne
+     * peut être ni abaissé ni retiré par un autre compte.
+     */
+    val ownedCalendars: Set<String> = emptySet(),
+    /** Créateur de l'agenda de configuration : il reste administrateur. */
+    val isFamilyOwner: Boolean = false
+)
+
+/** Résultat d'une invitation ou d'une modification de membre. */
+data class MemberSaveResult(
+    /** Partages en échec (libellés), à réessayer. */
+    val failures: List<String>,
+    /** Calendriers créés par le membre : son droit de propriétaire y est conservé. */
+    val keptAsOwner: List<String>
 )
 
 /**
@@ -30,8 +49,41 @@ data class MemberAccess(
 @Singleton
 class FamilyAdminService @Inject constructor(
     private val calendars: GoogleCalendarRepository,
-    private val configRepository: ConfigRepository
+    private val configRepository: ConfigRepository,
+    private val schoolHolidays: SchoolHolidaysSource
 ) {
+
+    /**
+     * Zone de vacances scolaires (« A », « B », « C » ou `null`) : enregistrée dans `META`, puis
+     * les vacances de la zone sont importées dans l'agenda des congés collectifs. Les périodes
+     * d'une autre zone sont supprimées. Relançable sans doublon (ID déterministes).
+     * Renvoie le nombre de périodes de la zone.
+     */
+    suspend fun applySchoolZone(config: AppConfig, zone: String?, today: LocalDate = LocalDate.now()): ApiResult<Int> {
+        val saved = configRepository.saveMeta(config.configCalendarId, config.meta.copy(schoolZone = zone))
+        if (saved !is ApiResult.Ok) return saved as ApiResult.Err
+
+        val from = today.minusYears(1)
+        val existing = calendars.getHolidays(config.meta.holidaysCalId, null, from.minusYears(1), today.plusYears(10))
+        if (existing !is ApiResult.Ok) return existing as ApiResult.Err
+        val imported = existing.value.filter { it.source == HolidaySource.SCHOOL }
+
+        val wanted = if (zone == null) emptyList() else when (val fetched = schoolHolidays.fetch(zone, from)) {
+            is ApiResult.Ok -> fetched.value
+            is ApiResult.Err -> return fetched
+        }
+        val wantedIds = wanted.map { EventMapper.schoolHolidayEventId(it) }.toSet()
+        val importedIds = imported.mapNotNull { it.googleEventId }.toSet()
+
+        val failures = coroutineScope {
+            val deletions = imported.filter { it.googleEventId !in wantedIds && it.googleEventId != null }
+                .map { async { calendars.deleteCollectiveHoliday(config.meta.holidaysCalId, it.googleEventId!!) } }
+            val insertions = wanted.filter { EventMapper.schoolHolidayEventId(it) !in importedIds }
+                .map { async { calendars.saveCollectiveHoliday(config.meta.holidaysCalId, it) } }
+            (deletions + insertions).awaitAll().filterIsInstance<ApiResult.Err>()
+        }
+        return failures.firstOrNull() ?: ApiResult.Ok(wanted.size)
+    }
 
     /**
      * Crée l'agenda Google d'un calendrier et son `CALENDAR_DEF`. Un agenda créé lors d'une
@@ -69,6 +121,7 @@ class FamilyAdminService @Inject constructor(
     suspend fun loadMemberAccess(config: AppConfig): ApiResult<List<MemberAccess>> = coroutineScope {
         val configAcl = async { calendars.listAcl(config.configCalendarId) }
         val calendarAcls = config.calendars.map { cal -> cal.googleCalendarId to async { calendars.listAcl(cal.googleCalendarId) } }
+        val owners = async { dataOwners() }
         val admins = when (val result = configAcl.await()) {
             is ApiResult.Ok -> result.value.filter { it.role == CalendarRole.OWNER }.map { it.email }.toSet()
             is ApiResult.Err -> return@coroutineScope result
@@ -77,13 +130,17 @@ class FamilyAdminService @Inject constructor(
         val aclByCalendar: Map<String, List<AclEntry>> = calendarAcls.associate { (id, deferred) ->
             id to (deferred.await().getOrNull() ?: emptyList())
         }
+        val ownerByCalendar = owners.await()
         ApiResult.Ok(config.users.map { user ->
             MemberAccess(
                 user = user,
                 isAdmin = user.googleEmail in admins,
                 roles = aclByCalendar.mapNotNull { (calId, acl) ->
                     acl.firstOrNull { it.email == user.googleEmail }?.let { calId to it.role }
-                }.toMap()
+                }.toMap(),
+                ownedCalendars = config.calendars.map { it.googleCalendarId }
+                    .filter { ownerByCalendar[it] == user.googleEmail }.toSet(),
+                isFamilyOwner = ownerByCalendar[config.configCalendarId] == user.googleEmail
             )
         })
     }
@@ -96,17 +153,27 @@ class FamilyAdminService @Inject constructor(
      */
     suspend fun saveMember(
         config: AppConfig, user: AppUser, isAdmin: Boolean, roles: Map<String, CalendarRole?>
-    ): ApiResult<List<String>> {
+    ): ApiResult<MemberSaveResult> {
         val normalized = user.copy(googleEmail = user.googleEmail.trim().lowercase(), displayName = user.displayName.trim())
         val saved = configRepository.saveUser(config.configCalendarId, normalized)
         if (saved !is ApiResult.Ok) return saved as ApiResult.Err
         val email = normalized.googleEmail
 
+        // Le créateur d'un agenda en reste propriétaire : on ne touche pas à son droit (Google
+        // refuserait, et chaque nouvel essai échouerait de la même façon).
+        val owners = dataOwners()
+        val ownedByMember = owners.filterValues { it == email }.keys
+        val kept = config.calendars.filter { it.googleCalendarId in ownedByMember }.map { it.name }
+
         val operations: List<Pair<String, suspend () -> ApiResult<Unit>>> = buildList {
             val techRole = if (isAdmin) CalendarRole.OWNER else CalendarRole.READER
-            add("configuration" to { calendars.setAcl(config.configCalendarId, email, techRole) })
-            add("congés collectifs" to { calendars.setAcl(config.meta.holidaysCalId, email, techRole) })
-            config.calendars.forEach { cal ->
+            if (config.configCalendarId !in ownedByMember) {
+                add("configuration" to { calendars.setAcl(config.configCalendarId, email, techRole) })
+            }
+            if (config.meta.holidaysCalId !in ownedByMember) {
+                add("congés collectifs" to { calendars.setAcl(config.meta.holidaysCalId, email, techRole) })
+            }
+            config.calendars.filter { it.googleCalendarId !in ownedByMember }.forEach { cal ->
                 val role = if (isAdmin) CalendarRole.OWNER else roles[cal.googleCalendarId]
                 add(cal.name to {
                     if (role == null) calendars.removeAcl(cal.googleCalendarId, email)
@@ -117,12 +184,25 @@ class FamilyAdminService @Inject constructor(
         val failures = coroutineScope {
             operations.map { (label, op) -> async { label.takeIf { op() !is ApiResult.Ok } } }.awaitAll().filterNotNull()
         }
-        return ApiResult.Ok(failures)
+        return ApiResult.Ok(MemberSaveResult(failures, kept))
     }
 
-    /** Retrait d'un membre : tous ses partages, puis son `USER_DEF`. Ses saisies restent. */
+    /**
+     * Propriétaire des données de chaque agenda visible (`dataOwner`, en minuscules). Un échec
+     * de lecture donne une carte vide : on tente alors toutes les modifications, comme avant.
+     */
+    private suspend fun dataOwners(): Map<String, String> =
+        calendars.listMyCalendars().getOrNull().orEmpty()
+            .mapNotNull { item -> item.ownerEmail?.let { item.googleCalendarId to it } }.toMap()
+
+    /**
+     * Retrait d'un membre : tous ses partages, puis son `USER_DEF`. Ses saisies restent. Les
+     * calendriers qu'il a créés restent à lui : Google ne permet pas de lui en retirer l'accès.
+     */
     suspend fun removeMember(config: AppConfig, user: AppUser): ApiResult<Unit> {
-        val ids = listOf(config.configCalendarId, config.meta.holidaysCalId) + config.calendars.map { it.googleCalendarId }
+        val ownedByMember = dataOwners().filterValues { it == user.googleEmail }.keys
+        val ids = (listOf(config.configCalendarId, config.meta.holidaysCalId) + config.calendars.map { it.googleCalendarId })
+            .filter { it !in ownedByMember }
         val failed = coroutineScope {
             ids.map { id -> async { calendars.removeAcl(id, user.googleEmail) } }.awaitAll().firstOrNull { it !is ApiResult.Ok }
         }
@@ -134,6 +214,10 @@ class FamilyAdminService @Inject constructor(
     suspend fun deleteCalendar(config: AppConfig, googleCalendarId: String): ApiResult<Unit> {
         val deleted = calendars.deleteCalendar(googleCalendarId)
         if (deleted !is ApiResult.Ok && deleted.errorOrNull()?.kind != ErrorKind.NOT_FOUND) return deleted
+        // Ses types propres n'ont plus d'usage : leurs saisies ont disparu avec l'agenda.
+        config.eventTypes.filter { it.calendarId == googleCalendarId }.forEach {
+            configRepository.deleteEventType(config.configCalendarId, it.typeId)
+        }
         return configRepository.deleteCalendarDef(config.configCalendarId, googleCalendarId)
     }
 

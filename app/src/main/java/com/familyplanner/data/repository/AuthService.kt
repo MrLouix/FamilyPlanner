@@ -4,7 +4,7 @@ import android.accounts.Account
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.familyplanner.AppLog
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
@@ -100,8 +100,8 @@ class AuthService @Inject constructor(
             if (silent) IdentityResult.NotSignedIn
             else IdentityResult.Error("Aucun compte Google sur cet appareil. Ajoutez-en un dans les paramètres.")
         } catch (e: GetCredentialException) {
-            Log.w(TAG, "signIn", e)
-            if (silent) IdentityResult.NotSignedIn else IdentityResult.Error("Connexion impossible : ${e.message}")
+            AppLog.w(TAG, "signIn", e)
+            if (silent) IdentityResult.NotSignedIn else IdentityResult.Error("Connexion à Google impossible. Vérifiez le réseau et réessayez.")
         }
     }
 
@@ -120,8 +120,8 @@ class AuthService @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "authorize", e)
-            AuthorizeResult.Error("Autorisation Google Agenda impossible : ${e.message}")
+            AppLog.w(TAG, "authorize", e)
+            AuthorizeResult.Error("Autorisation Google Agenda impossible. Vérifiez le réseau et réessayez.")
         }
     }
 
@@ -129,7 +129,7 @@ class AuthService @Inject constructor(
     fun handleConsentResult(data: Intent?): AuthorizeResult = try {
         handle(Identity.getAuthorizationClient(appContext).getAuthorizationResultFromIntent(data))
     } catch (e: Exception) {
-        Log.w(TAG, "handleConsentResult", e)
+        AppLog.w(TAG, "handleConsentResult", e)
         AuthorizeResult.Error("Accès à Google Agenda refusé.")
     }
 
@@ -150,24 +150,31 @@ class AuthService @Inject constructor(
      */
     override suspend fun refresh(): Boolean = refreshMutex.withLock {
         if (System.currentTimeMillis() - lastRefreshAt < REFRESH_DEBOUNCE_MS) return@withLock true
-        tokenHolder.token?.let { expired ->
-            try {
-                Identity.getAuthorizationClient(appContext)
-                    .clearToken(ClearTokenRequest.builder().setToken(expired).build()).await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "clearToken (sans conséquence)", e)
-            }
-        }
+        tokenHolder.token?.let { clearCachedToken(it) }
         val ok = authorize() is AuthorizeResult.Granted
         if (ok) lastRefreshAt = System.currentTimeMillis()
-        Log.d(TAG, "refresh : ${if (ok) "token renouvelé" else "échec, action de l'utilisateur requise"}")
+        AppLog.d(TAG, "refresh : ${if (ok) "token renouvelé" else "échec, action de l'utilisateur requise"}")
         ok
     }
 
-    /** Déconnexion (§7.2, étape 5). */
+    /** Retire un token du cache de Google Play Services : il ne sera plus jamais renvoyé. */
+    private suspend fun clearCachedToken(token: String) {
+        try {
+            Identity.getAuthorizationClient(appContext)
+                .clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "clearToken (sans conséquence)", e)
+        }
+    }
+
+    /**
+     * Déconnexion (§7.2, étape 5). Le token est aussi retiré du cache de Google Play Services, pour
+     * qu'aucune autre session ne le réutilise jusqu'à son expiration.
+     */
     suspend fun signOut() {
+        tokenHolder.token?.let { clearCachedToken(it) }
         tokenHolder.clear()
         currentIdentity = null
         try {
@@ -175,7 +182,7 @@ class AuthService @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "clearCredentialState (sans conséquence)", e)
+            AppLog.w(TAG, "clearCredentialState (sans conséquence)", e)
         }
     }
 

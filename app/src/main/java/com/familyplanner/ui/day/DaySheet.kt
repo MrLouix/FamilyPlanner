@@ -48,6 +48,9 @@ import com.familyplanner.data.model.AppEvent
 import com.familyplanner.data.model.HolidaySource
 import com.familyplanner.data.planning.MonthData
 import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.holidayText
+import com.familyplanner.ui.common.TypeBadge
+import com.familyplanner.ui.common.TypePill
 import com.familyplanner.ui.common.contentColorFor
 import com.familyplanner.ui.common.parseColor
 import java.time.LocalDate
@@ -89,7 +92,7 @@ fun DaySheet(
             Text(date.format(HEADER_FORMAT).replaceFirstChar { it.titlecase(Locale.FRENCH) }, style = MaterialTheme.typography.titleLarge)
             monthData?.holidaysOn(date)?.forEach { holiday ->
                 Text(
-                    (if (holiday.source == HolidaySource.PUBLIC) "Jour férié : " else "Congé collectif : ") + holiday.label,
+                    holidayText(holiday),
                     color = MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -151,16 +154,6 @@ private fun CalendarName(calendar: AppCalendar) {
 }
 
 @Composable
-fun TypePill(label: String, color: Color) {
-    Text(
-        label,
-        color = contentColorFor(color),
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.background(color, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
-    )
-}
-
-@Composable
 private fun ReadRow(
     calendar: AppCalendar, event: AppEvent?, config: AppConfig, failed: Boolean,
     canWrite: Boolean, enabled: Boolean, onClick: () -> Unit
@@ -176,10 +169,7 @@ private fun ReadRow(
             when {
                 failed -> Text("Inaccessible", color = MaterialTheme.colorScheme.error)
                 event == null -> Text("—")
-                else -> {
-                    val type = config.typeById(event.typeId)
-                    TypePill(type?.label ?: "Type inconnu", if (type != null) parseColor(type.color) else Color.Gray)
-                }
+                else -> TypePill(config.typeById(event.typeId), config)
             }
         }
         if (event != null) {
@@ -201,12 +191,13 @@ private fun EditRow(calendar: AppCalendar, edit: DayEdit, config: AppConfig, sav
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CalendarName(calendar)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            config.eventTypes.filter { it.active }.forEach { type ->
+            // Types génériques et types propres à ce calendrier
+            config.activeTypesFor(calendar.googleCalendarId).forEach { type ->
                 FilterChip(
                     selected = edit.typeId == type.typeId,
                     onClick = { viewModel.selectType(type.typeId) },
                     label = { Text(type.label) },
-                    leadingIcon = { ColorDot(type.color, size = 12) },
+                    leadingIcon = { TypeBadge(type.displayCode, config.colorOf(type)) },
                     enabled = !saving
                 )
             }
