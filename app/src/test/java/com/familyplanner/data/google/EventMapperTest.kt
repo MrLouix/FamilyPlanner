@@ -149,6 +149,22 @@ class EventMapperTest {
     }
 
     @Test
+    fun `type propre à un calendrier, code et zone scolaire relus à l'identique`() {
+        val type = EventType("t-2", "Garde", "#F5A9A1", active = true, code = "🏠", calendarId = "c@group", shade = 1)
+        val meta = ConfigMeta("Famille", "hol@group", null, true, schoolZone = "B")
+        val parsed = EventMapper.parseConfig(listOf(EventMapper.eventTypeEvent(type), EventMapper.metaEvent(meta)))
+        assertEquals(listOf(type), parsed.eventTypes)
+        assertEquals(meta, parsed.meta)
+    }
+
+    @Test
+    fun `des vacances scolaires relues gardent leur nature et leur zone`() {
+        val holiday = Holiday("Vacances de la Toussaint", LocalDate.of(2026, 10, 17), LocalDate.of(2026, 11, 1), HolidaySource.SCHOOL, zone = "A")
+        val read = EventMapper.toCollectiveHoliday(EventMapper.collectiveHolidayEvent(holiday).setId("fps1"))!!
+        assertEquals(holiday.copy(googleEventId = "fps1"), read)
+    }
+
+    @Test
     fun `un congé collectif couvre plusieurs jours`() {
         val holiday = Holiday("Fermeture été", LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 21), HolidaySource.COLLECTIVE)
         val read = EventMapper.toCollectiveHoliday(EventMapper.collectiveHolidayEvent(holiday).setId("h1"))!!

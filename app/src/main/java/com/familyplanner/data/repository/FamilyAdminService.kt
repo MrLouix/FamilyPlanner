@@ -8,6 +8,10 @@ import com.familyplanner.data.model.AppCalendar
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.AppUser
 import com.familyplanner.data.model.CalendarRole
+import com.familyplanner.data.model.HolidaySource
+import com.familyplanner.data.google.EventMapper
+import com.familyplanner.data.holidays.SchoolHolidaysSource
+import java.time.LocalDate
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -30,8 +34,41 @@ data class MemberAccess(
 @Singleton
 class FamilyAdminService @Inject constructor(
     private val calendars: GoogleCalendarRepository,
-    private val configRepository: ConfigRepository
+    private val configRepository: ConfigRepository,
+    private val schoolHolidays: SchoolHolidaysSource
 ) {
+
+    /**
+     * Zone de vacances scolaires (« A », « B », « C » ou `null`) : enregistrée dans `META`, puis
+     * les vacances de la zone sont importées dans l'agenda des congés collectifs. Les périodes
+     * d'une autre zone sont supprimées. Relançable sans doublon (ID déterministes).
+     * Renvoie le nombre de périodes de la zone.
+     */
+    suspend fun applySchoolZone(config: AppConfig, zone: String?, today: LocalDate = LocalDate.now()): ApiResult<Int> {
+        val saved = configRepository.saveMeta(config.configCalendarId, config.meta.copy(schoolZone = zone))
+        if (saved !is ApiResult.Ok) return saved as ApiResult.Err
+
+        val from = today.minusYears(1)
+        val existing = calendars.getHolidays(config.meta.holidaysCalId, null, from.minusYears(1), today.plusYears(10))
+        if (existing !is ApiResult.Ok) return existing as ApiResult.Err
+        val imported = existing.value.filter { it.source == HolidaySource.SCHOOL }
+
+        val wanted = if (zone == null) emptyList() else when (val fetched = schoolHolidays.fetch(zone, from)) {
+            is ApiResult.Ok -> fetched.value
+            is ApiResult.Err -> return fetched
+        }
+        val wantedIds = wanted.map { EventMapper.schoolHolidayEventId(it) }.toSet()
+        val importedIds = imported.mapNotNull { it.googleEventId }.toSet()
+
+        val failures = coroutineScope {
+            val deletions = imported.filter { it.googleEventId !in wantedIds && it.googleEventId != null }
+                .map { async { calendars.deleteCollectiveHoliday(config.meta.holidaysCalId, it.googleEventId!!) } }
+            val insertions = wanted.filter { EventMapper.schoolHolidayEventId(it) !in importedIds }
+                .map { async { calendars.saveCollectiveHoliday(config.meta.holidaysCalId, it) } }
+            (deletions + insertions).awaitAll().filterIsInstance<ApiResult.Err>()
+        }
+        return failures.firstOrNull() ?: ApiResult.Ok(wanted.size)
+    }
 
     /**
      * Crée l'agenda Google d'un calendrier et son `CALENDAR_DEF`. Un agenda créé lors d'une
@@ -134,6 +171,10 @@ class FamilyAdminService @Inject constructor(
     suspend fun deleteCalendar(config: AppConfig, googleCalendarId: String): ApiResult<Unit> {
         val deleted = calendars.deleteCalendar(googleCalendarId)
         if (deleted !is ApiResult.Ok && deleted.errorOrNull()?.kind != ErrorKind.NOT_FOUND) return deleted
+        // Ses types propres n'ont plus d'usage : leurs saisies ont disparu avec l'agenda.
+        config.eventTypes.filter { it.calendarId == googleCalendarId }.forEach {
+            configRepository.deleteEventType(config.configCalendarId, it.typeId)
+        }
         return configRepository.deleteCalendarDef(config.configCalendarId, googleCalendarId)
     }
 

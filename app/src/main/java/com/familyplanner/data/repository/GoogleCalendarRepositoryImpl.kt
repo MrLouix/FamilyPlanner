@@ -10,6 +10,7 @@ import com.familyplanner.data.model.AppEvent
 import com.familyplanner.data.model.CalendarListItem
 import com.familyplanner.data.model.CalendarRole
 import com.familyplanner.data.model.Holiday
+import com.familyplanner.data.model.HolidaySource
 import com.google.api.client.util.DateTime
 import com.google.api.services.calendar.Calendar
 import com.google.api.services.calendar.model.AclRule
@@ -299,6 +300,21 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
     override suspend fun saveCollectiveHoliday(collectiveCalId: String, holiday: Holiday): ApiResult<Unit> {
         val body = EventMapper.collectiveHolidayEvent(holiday)
         val id = holiday.googleEventId
+        if (id == null && holiday.source == HolidaySource.SCHOOL) {
+            // ID déterministe : réimporter une période ne crée jamais de doublon.
+            val schoolId = EventMapper.schoolHolidayEventId(holiday)
+            val inserted = executor.execute("holiday.insert") {
+                service.events().insert(collectiveCalId, body.clone().setId(schoolId)).execute()
+                Unit
+            }
+            if (inserted is ApiResult.Err && inserted.error.kind == ErrorKind.CONFLICT) {
+                return executor.execute("holiday.patch") {
+                    service.events().patch(collectiveCalId, schoolId, body.setStatus("confirmed")).execute()
+                    Unit
+                }
+            }
+            return inserted
+        }
         return executor.execute("holiday.save") {
             if (id == null) service.events().insert(collectiveCalId, body).execute()
             else service.events().patch(collectiveCalId, id, body).execute()

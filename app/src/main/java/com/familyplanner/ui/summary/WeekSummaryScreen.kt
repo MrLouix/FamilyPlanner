@@ -35,12 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.model.HolidaySource
 import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.holidayText
 import com.familyplanner.ui.common.LoadingBox
 import com.familyplanner.ui.common.OfflineBanner
 import com.familyplanner.ui.common.parseColor
 import com.familyplanner.ui.day.DaySheet
 import com.familyplanner.ui.day.DaySheetViewModel
-import com.familyplanner.ui.day.TypePill
+import com.familyplanner.ui.common.TypePill
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -107,7 +108,7 @@ private fun DayCard(
             )
             data?.holidaysOn(date)?.forEach { holiday ->
                 Text(
-                    (if (holiday.source == HolidaySource.PUBLIC) "Férié : " else "Congé collectif : ") + holiday.label,
+                    holidayText(holiday),
                     color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -118,12 +119,11 @@ private fun DayCard(
             val lines = context.visibleCalendars.mapNotNull { cal -> data.event(cal.googleCalendarId, date)?.let { cal to it } }
             if (lines.isEmpty()) Text("Aucune saisie", style = MaterialTheme.typography.bodySmall)
             lines.forEach { (calendar, event) ->
-                val type = context.config.typeById(event.typeId)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ColorDot(calendar.color, size = 10)
                     Spacer(Modifier.width(6.dp))
                     Text(calendar.name, Modifier.width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                    TypePill(type?.label ?: "Type inconnu", if (type != null) parseColor(type.color) else Color.Gray)
+                    TypePill(context.config.typeById(event.typeId), context.config)
                     if (event.note.isNotBlank()) {
                         Spacer(Modifier.width(8.dp))
                         Text(event.note, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

@@ -45,7 +45,9 @@ data class ConfigMeta(
     val holidaysCalId: String,
     val publicHolidaysCalId: String?,
     val setupCompleted: Boolean,
-    val schemaVersion: Int = 1
+    val schemaVersion: Int = 1,
+    /** Zone de vacances scolaires (« A », « B », « C ») ou `null` : aucune importée. */
+    val schoolZone: String? = null
 )
 
 @Serializable
@@ -66,9 +68,23 @@ data class AppCalendar(
 data class EventType(
     val typeId: String,           // UUID immuable
     val label: String,
+    /** Couleur d'un type générique. Pour un type propre à un calendrier, voir [shade]. */
     val color: String,
-    val active: Boolean           // false = archivé
-)
+    val active: Boolean,          // false = archivé
+    /** Code de 1 ou 2 caractères (lettre, chiffre, symbole ou emoji) affiché dans la bande. */
+    val code: String = "",
+    /** `null` : type générique, commun à tous les calendriers. Sinon, propre à ce calendrier. */
+    val calendarId: String? = null,
+    /** Nuance de la couleur du calendrier (indice dans [TypeColors.shades]), pour un type propre. */
+    val shade: Int? = null
+) {
+    val isGeneric: Boolean get() = calendarId == null
+
+    /** Code affiché : celui saisi, sinon les deux premières lettres du libellé (types anciens). */
+    val displayCode: String get() = code.ifBlank { label.take(2) }
+
+    fun appliesTo(googleCalendarId: String): Boolean = calendarId == null || calendarId == googleCalendarId
+}
 
 /** Saisie du jour. */
 @Serializable
@@ -93,13 +109,20 @@ data class Holiday(
     val endInclusive: LocalDate,
     val source: HolidaySource,
     /** Ajout : ID Google de l'événement, nécessaire pour modifier un congé collectif. */
-    val googleEventId: String? = null
+    val googleEventId: String? = null,
+    /** Zone, pour les vacances scolaires importées. */
+    val zone: String? = null
 ) {
     fun covers(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(endInclusive)
 }
 
 @Serializable
-enum class HolidaySource { PUBLIC, COLLECTIVE }
+enum class HolidaySource {
+    PUBLIC,
+    COLLECTIVE,
+    /** Vacances scolaires de la zone choisie : signalées, mais ce ne sont pas des jours chômés. */
+    SCHOOL
+}
 
 @Serializable
 data class AppConfig(
@@ -112,6 +135,18 @@ data class AppConfig(
     fun userByEmail(email: String): AppUser? = users.firstOrNull { it.googleEmail == email.lowercase() }
     fun userById(userId: String?): AppUser? = users.firstOrNull { it.userId == userId }
     fun typeById(typeId: String): EventType? = eventTypes.firstOrNull { it.typeId == typeId }
+
+    fun calendarById(googleCalendarId: String?): AppCalendar? = calendars.firstOrNull { it.googleCalendarId == googleCalendarId }
+
+    /** Types proposés pour un calendrier : génériques et propres à ce calendrier, actifs. */
+    fun activeTypesFor(googleCalendarId: String): List<EventType> =
+        eventTypes.filter { it.active && it.appliesTo(googleCalendarId) }
+
+    /** Couleur affichée : celle du type générique, ou une nuance de la couleur de son calendrier. */
+    fun colorOf(type: EventType): String {
+        val calendar = calendarById(type.calendarId) ?: return type.color
+        return TypeColors.shadeOf(calendar.color, type.shade)
+    }
 
     /** Ordre d'affichage commun à la grille et à la feuille du jour (§9.1). */
     val sortedCalendars: List<AppCalendar>

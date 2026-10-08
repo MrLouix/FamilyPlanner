@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import com.familyplanner.data.model.HolidaySource
+import com.familyplanner.ui.common.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +41,28 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 private val WEEK_DAYS = listOf("L", "M", "M", "J", "V", "S", "D")
+
+/** Repère des vacances scolaires, en haut de la case. */
+val SCHOOL_HOLIDAY_COLOR = Color(0xFFFFA000)
+
+/** Bande d'un calendrier : couleur du type, et son code si la hauteur le permet. */
+@Composable
+private fun Band(color: Color, code: String, modifier: Modifier) {
+    BoxWithConstraints(modifier.background(color), contentAlignment = Alignment.Center) {
+        val size = with(LocalDensity.current) { (maxHeight * 0.8f).toSp() }
+        if (size.value >= 6f) {
+            Text(
+                code,
+                color = contentColorFor(color),
+                fontSize = if (size.value > 12f) 12.sp else size,
+                lineHeight = if (size.value > 12f) 12.sp else size,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                style = LocalTextStyle.current.copy(platformStyle = PlatformTextStyle(includeFontPadding = false))
+            )
+        }
+    }
+}
 
 /** Au-delà, la dernière bande affiche « +n » (§9.1). */
 private const val MAX_BANDS = 4
@@ -96,7 +125,9 @@ private fun DayCell(
     modifier: Modifier
 ) {
     val holidays = data?.holidaysOn(day.date).orEmpty()
-    val isHoliday = holidays.isNotEmpty()
+    // Fériés et congés collectifs d'un côté, vacances scolaires (non chômées) de l'autre.
+    val isHoliday = holidays.any { it.source != HolidaySource.SCHOOL }
+    val isSchoolHoliday = holidays.any { it.source == HolidaySource.SCHOOL }
     val shape = RoundedCornerShape(6.dp)
     val border = when {
         isSelected -> Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
@@ -130,6 +161,9 @@ private fun DayCell(
             if (isHoliday) {
                 Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(5.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape))
             }
+            if (isSchoolHoliday) {
+                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(3.dp).background(SCHOOL_HOLIDAY_COLOR))
+            }
         }
         // Bandes : environ les deux tiers de la case.
         Column(Modifier.fillMaxWidth().weight(2f)) {
@@ -137,11 +171,16 @@ private fun DayCell(
             val shown = if (overflow) calendars.take(MAX_BANDS - 1) else calendars
             shown.forEach { calendar ->
                 val event = data?.event(calendar.googleCalendarId, day.date)
-                val color = when {
-                    event == null -> Color.Transparent
-                    else -> config.typeById(event.typeId)?.let { parseColor(it.color) } ?: Color.Gray
+                if (event == null) {
+                    Box(Modifier.fillMaxWidth().weight(1f))
+                } else {
+                    val type = config.typeById(event.typeId)
+                    Band(
+                        color = type?.let { parseColor(config.colorOf(it)) } ?: Color.Gray,
+                        code = type?.displayCode ?: "?",
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
                 }
-                Box(Modifier.fillMaxWidth().weight(1f).background(color))
             }
             if (overflow) {
                 val more = calendars.drop(MAX_BANDS - 1).count { data?.event(it.googleCalendarId, day.date) != null }

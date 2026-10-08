@@ -34,7 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.familyplanner.data.holidays.SchoolHolidaysSource
 import com.familyplanner.ui.common.ColorDot
+import com.familyplanner.ui.common.TypeBadge
+import com.familyplanner.ui.common.TypeDialog
+import androidx.compose.material3.FilterChip
 import com.familyplanner.ui.common.MemberDialog
 import com.familyplanner.ui.common.NameColorDialog
 import com.familyplanner.ui.common.PALETTE
@@ -73,6 +77,13 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
                         value = state.familyName, onValueChange = viewModel::setFamilyName,
                         label = { Text("Nom de la famille") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
+                    Text("Zone de vacances scolaires", style = MaterialTheme.typography.titleSmall)
+                    Text("Les vacances de votre zone seront affichées dans le calendrier.", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (SchoolHolidaysSource.ZONES.map { it to "Zone $it" } + (null to "Aucune")).forEach { (zone, label) ->
+                            FilterChip(selected = state.schoolZone == zone, onClick = { viewModel.setSchoolZone(zone) }, label = { Text(label) })
+                        }
+                    }
                     Button(onClick = viewModel::createInfrastructure, enabled = state.familyName.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                         Text("Commencer")
                     }
@@ -108,22 +119,25 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
                 }
                 4 -> if (config != null) {
                     Text("Types de journée", style = MaterialTheme.typography.headlineSmall)
-                    Text("Communs à tous les calendriers. Au moins un.")
+                    Text("Au moins un. Un type peut être commun à tous les calendriers, ou propre à un calendrier (il prend alors une nuance de sa couleur). Son code de 2 caractères s'affiche dans le calendrier.")
                     config.eventTypes.forEach { type ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ColorDot(type.color, size = 20)
+                            TypeBadge(type.displayCode, config.colorOf(type))
                             Spacer(Modifier.width(12.dp))
-                            Text(type.label, Modifier.weight(1f))
+                            Column(Modifier.weight(1f)) {
+                                Text(type.label)
+                                Text(config.calendarById(type.calendarId)?.name ?: "Tous les calendriers", style = MaterialTheme.typography.bodySmall)
+                            }
                             TextButton(onClick = { viewModel.deleteType(type) }, enabled = !state.busy) { Text("Retirer") }
                         }
                     }
-                    val missing = SetupWizardViewModel.SUGGESTED_TYPES.filter { (label, _) -> config.eventTypes.none { it.label == label } }
+                    val missing = SetupWizardViewModel.SUGGESTED_TYPES.filter { s -> config.eventTypes.none { it.label == s.label } }
                     if (missing.isNotEmpty()) {
                         Text("Suggestions :", style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            missing.forEach { (label, color) ->
-                                AssistChip(onClick = { viewModel.addType(label, color) }, enabled = !state.busy,
-                                    label = { Text(label) }, leadingIcon = { ColorDot(color) })
+                            missing.forEach { suggestion ->
+                                AssistChip(onClick = { dialog = "type:${suggestion.label}" }, enabled = !state.busy,
+                                    label = { Text(suggestion.label) }, leadingIcon = { TypeBadge(suggestion.code, suggestion.color) })
                             }
                         }
                     }
@@ -172,12 +186,6 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
             onConfirm = { name, color -> dialog = null; viewModel.addCalendar(name, color) },
             onDismiss = { dialog = null }
         )
-        "type" -> NameColorDialog(
-            title = "Nouveau type de journée", nameLabel = "Libellé",
-            initialColor = PALETTE[((config?.eventTypes?.size ?: 0) + 3) % PALETTE.size],
-            onConfirm = { label, color -> dialog = null; viewModel.addType(label, color) },
-            onDismiss = { dialog = null }
-        )
         "member" -> if (config != null) MemberDialog(
             calendars = config.sortedCalendars,
             initial = null,
@@ -186,5 +194,18 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
             onConfirm = { name, email, isAdmin, roles -> dialog = null; viewModel.inviteMember(name, email, isAdmin, roles) },
             onDismiss = { dialog = null }
         )
+        else -> if (dialog?.startsWith("type") == true && config != null) {
+            // Suggestion pré-remplie, modifiable (libellé, code, portée, couleur)
+            val suggestion = SetupWizardViewModel.SUGGESTED_TYPES.firstOrNull { "type:${it.label}" == dialog }
+            TypeDialog(
+                calendars = config.sortedCalendars,
+                initial = null,
+                defaultColor = suggestion?.color ?: PALETTE[(config.eventTypes.size + 3) % PALETTE.size],
+                initialLabel = suggestion?.label.orEmpty(),
+                initialCode = suggestion?.code.orEmpty(),
+                onConfirm = { label, code, calendarId, color, shade -> dialog = null; viewModel.addType(label, code, calendarId, color, shade) },
+                onDismiss = { dialog = null }
+            )
+        }
     }
 }

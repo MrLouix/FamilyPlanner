@@ -151,9 +151,9 @@ class AdminViewModel @Inject constructor(
     fun loadHolidays(year: Int = _state.value.holidaysYear) = viewModelScope.launch {
         val config = config.value ?: return@launch
         _state.update { it.copy(holidaysYear = year, holidays = null) }
-        val result = calendars.getHolidays(config.meta.holidaysCalId, null, LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
+        val result = calendars.getHolidays(config.meta.holidaysCalId, config.meta.publicHolidaysCalId, LocalDate.of(year, 1, 1), LocalDate.of(year + 1, 1, 1))
         when (result) {
-            is ApiResult.Ok -> _state.update { it.copy(holidays = result.value.filter { h -> h.source == HolidaySource.COLLECTIVE }.sortedBy { h -> h.start }) }
+            is ApiResult.Ok -> _state.update { it.copy(holidays = result.value.sortedBy { h -> h.start }) }
             is ApiResult.Err -> _state.update { it.copy(holidays = emptyList(), error = result.error.userMessage) }
         }
     }
@@ -169,8 +169,23 @@ class AdminViewModel @Inject constructor(
             .also { loadHolidays() }
     }
 
+    /** Zone de vacances scolaires : les vacances de la zone sont importées dans les congés collectifs. */
+    fun setSchoolZone(zone: String?) = mutate(
+        if (zone == null) "Retrait des vacances scolaires…" else "Import des vacances scolaires (zone $zone)…",
+        reloadMembers = false
+    ) { config ->
+        when (val result = admin.applySchoolZone(config, zone)) {
+            is ApiResult.Ok -> null.also {
+                _state.update { s -> s.copy(info = if (zone == null) "Vacances scolaires retirées." else "${result.value} période(s) de vacances scolaires (zone $zone).") }
+                loadHolidays()
+            }
+            is ApiResult.Err -> "Import impossible : ${result.error.userMessage}"
+        }
+    }
+
     fun setPublicHolidaysCalendar(calendarId: String?) = mutate("Enregistrement…", reloadMembers = false) { config ->
         configRepository.saveMeta(config.configCalendarId, config.meta.copy(publicHolidaysCalId = calendarId)).errorOrNull()?.userMessage
+            .also { if (it == null) loadHolidays() }
     }
 
     companion object {

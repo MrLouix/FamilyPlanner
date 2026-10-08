@@ -82,7 +82,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit, onOpen: (String) 
             AdminRoutes.MEMBERS to "Membres et accès",
             AdminRoutes.CALENDARS to "Calendriers",
             AdminRoutes.TYPES to "Types de journée",
-            AdminRoutes.HOLIDAYS to "Congés collectifs et jours fériés"
+            AdminRoutes.HOLIDAYS to "Congés, vacances scolaires et jours fériés"
         ).forEach { (route, label) ->
             Card(Modifier.fillMaxWidth().clickable { onOpen(route) }) {
                 Text(label, Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)

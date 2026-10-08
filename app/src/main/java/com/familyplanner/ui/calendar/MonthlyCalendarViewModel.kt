@@ -8,6 +8,7 @@ import com.familyplanner.data.model.Session
 import com.familyplanner.data.model.BatchAction
 import com.familyplanner.data.model.BatchProgress
 import com.familyplanner.data.model.ConflictStrategy
+import com.familyplanner.data.model.HolidaySource
 import com.familyplanner.data.planning.MonthData
 import com.familyplanner.data.planning.MultiDayPlanner
 import com.familyplanner.data.planning.PlannedBatch
@@ -174,9 +175,10 @@ class MonthlyCalendarViewModel @Inject constructor(
         val ctx = context.value ?: return
         _selection.value = SelectionState(active = true, dates = setOfNotNull(date), anchor = date)
         _batch.update {
+            val calendarId = it.calendarId?.takeIf { id -> ctx.session.canWrite(id) } ?: ctx.writableCalendars.firstOrNull()?.googleCalendarId
             BatchUiState(
-                calendarId = it.calendarId?.takeIf { id -> ctx.session.canWrite(id) } ?: ctx.writableCalendars.firstOrNull()?.googleCalendarId,
-                typeId = it.typeId?.takeIf { id -> ctx.config.typeById(id)?.active == true } ?: ctx.config.eventTypes.firstOrNull { t -> t.active }?.typeId,
+                typeId = defaultType(ctx.config, calendarId, it.typeId),
+                calendarId = calendarId,
                 skipWeekends = it.skipWeekends,
                 skipHolidays = it.skipHolidays,
                 strategy = it.strategy,
@@ -203,7 +205,16 @@ class MonthlyCalendarViewModel @Inject constructor(
         sel.copy(dates = sel.dates + range, anchor = date)
     }
 
-    fun setBatchCalendar(id: String) = _batch.update { it.copy(calendarId = id) }
+    /** Changer de calendrier peut rendre le type choisi inapplicable (type propre à un autre). */
+    fun setBatchCalendar(id: String) = _batch.update {
+        it.copy(calendarId = id, typeId = context.value?.let { ctx -> defaultType(ctx.config, id, it.typeId) })
+    }
+
+    private fun defaultType(config: AppConfig, calendarId: String?, current: String?): String? {
+        calendarId ?: return null
+        val types = config.activeTypesFor(calendarId)
+        return current?.takeIf { id -> types.any { t -> t.typeId == id } } ?: types.firstOrNull()?.typeId
+    }
     fun setBatchClear(clear: Boolean) = _batch.update { it.copy(clear = clear) }
     fun setBatchType(typeId: String) = _batch.update { it.copy(typeId = typeId) }
     fun setSkipWeekends(value: Boolean) = _batch.update { it.copy(skipWeekends = value) }
@@ -240,7 +251,8 @@ class MonthlyCalendarViewModel @Inject constructor(
             action = action,
             skipWeekends = b.skipWeekends,
             skipHolidays = b.skipHolidays,
-            isHoliday = { date -> store.get(date)?.holidaysOn(date)?.isNotEmpty() == true },
+            // Les vacances scolaires ne sont pas des jours chômés : elles ne sont pas ignorées.
+            isHoliday = { date -> store.get(date)?.holidaysOn(date)?.any { it.source != HolidaySource.SCHOOL } == true },
             existing = { date -> store.get(date)?.event(calendarId, date) }
         )
     }

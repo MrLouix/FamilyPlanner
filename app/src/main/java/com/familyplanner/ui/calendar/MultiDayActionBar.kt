@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.familyplanner.data.model.AppCalendar
 import com.familyplanner.data.model.BatchProgress
 import com.familyplanner.data.model.ConflictStrategy
-import com.familyplanner.data.model.EventType
+import com.familyplanner.data.model.AppConfig
+import com.familyplanner.ui.common.TypeBadge
 import com.familyplanner.ui.common.ColorDot
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -39,7 +40,7 @@ fun MultiDayActionBar(
     state: BatchUiState,
     selectedCount: Int,
     calendars: List<AppCalendar>,
-    types: List<EventType>,
+    config: AppConfig,
     viewModel: MonthlyCalendarViewModel
 ) {
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
@@ -67,11 +68,11 @@ fun MultiDayActionBar(
             }
             if (!state.clear) {
                 ChipRow("Type") {
-                    types.filter { it.active }.forEach { type ->
+                    state.calendarId?.let { config.activeTypesFor(it) }.orEmpty().forEach { type ->
                         FilterChip(
                             selected = state.typeId == type.typeId,
                             onClick = { viewModel.setBatchType(type.typeId) },
-                            label = { Text(type.label) }, leadingIcon = { ColorDot(type.color, size = 12) }
+                            label = { Text(type.label) }, leadingIcon = { TypeBadge(type.displayCode, config.colorOf(type)) }
                         )
                     }
                 }

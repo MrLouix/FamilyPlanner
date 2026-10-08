@@ -8,6 +8,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.familyplanner.data.model.Holiday
+import com.familyplanner.data.model.HolidaySource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -25,3 +27,10 @@ fun OfflineBanner(loadedAtEpochMs: Long?) {
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 6.dp)
     )
 }
+
+/** « Jour férié : … », « Congé collectif : … », « Vacances scolaires (zone A) : … ». */
+fun holidayText(holiday: Holiday): String = when (holiday.source) {
+    HolidaySource.PUBLIC -> "Jour férié : "
+    HolidaySource.COLLECTIVE -> "Congé collectif : "
+    HolidaySource.SCHOOL -> "Vacances scolaires" + (holiday.zone?.let { " (zone $it)" } ?: "") + " : "
+} + holiday.label
