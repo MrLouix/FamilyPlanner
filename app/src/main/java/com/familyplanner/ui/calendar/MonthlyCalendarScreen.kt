@@ -2,6 +2,7 @@ package com.familyplanner.ui.calendar
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,14 +164,18 @@ fun MonthlyCalendarScreen(
                         IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent")
                         }
-                        Text(formatMonthYear(monthOf(pagerState.currentPage)), style = MaterialTheme.typography.titleMedium)
+                        // Toucher le mois ramène à aujourd'hui
+                        Text(
+                            formatMonthYear(monthOf(pagerState.currentPage)),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
+                            modifier = Modifier.clickable { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }
+                        )
                         IconButton(onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant")
                         }
                     }
                 },
                 actions = {
-                    TextButton(onClick = { scope.launch { pagerState.animateScrollToPage(CENTER_PAGE) } }) { Text("Auj.") }
                     if (context.writableCalendars.isNotEmpty() && !context.offline) {
                         IconButton(onClick = { viewModel.enterSelection() }) { Icon(Icons.Default.CheckCircle, "Multi-sélection") }
                     }
