@@ -3,8 +3,9 @@
 .kotlin/
 build/
 
-# Android Studio / IntelliJ
+# Android Studio / IntelliJ / VS Code
 .idea/
+.vscode/
 *.iml
 /captures
 .externalNativeBuild/
