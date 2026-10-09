@@ -45,10 +45,11 @@ private data class CachedSession(val config: AppConfig, val session: Session, va
  */
 @Singleton
 class LocalCacheManager @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context
 ) : OfflineSessionSource, MonthCache {
 
-    private val dir = File(context.filesDir, "cache").apply { mkdirs() }
+    /** Créé au premier accès, toujours depuis [io] : aucun accès disque sur le thread principal. */
+    private val dir by lazy { File(context.filesDir, "cache").apply { mkdirs() } }
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun monthFile(month: YearMonth) = File(dir, "month-$month.json")

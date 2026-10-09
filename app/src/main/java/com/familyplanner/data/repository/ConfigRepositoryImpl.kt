@@ -16,15 +16,19 @@ import com.familyplanner.data.model.EventType
 import com.familyplanner.data.model.FamilyCandidate
 import com.google.api.services.calendar.Calendar
 import com.google.api.services.calendar.model.Event
+import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class ConfigRepositoryImpl @Inject constructor(
-    private val service: Calendar,
+    private val serviceProvider: Lazy<Calendar>,
     private val executor: ApiCallExecutor,
     private val calendars: GoogleCalendarRepository
 ) : ConfigRepository {
+
+    /** Client construit au premier appel, sur le thread IO de [ApiCallExecutor]. */
+    private val service: Calendar get() = serviceProvider.get()
 
     override suspend fun discoverFamilies(): ApiResult<List<FamilyCandidate>> =
         calendars.listMyCalendars().map { items ->
