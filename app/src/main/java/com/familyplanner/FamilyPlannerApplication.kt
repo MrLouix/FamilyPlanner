@@ -3,7 +3,11 @@ package com.familyplanner
 import android.app.Application
 import com.google.api.client.http.HttpTransport
 import com.familyplanner.data.session.NetworkMonitor
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -24,8 +28,12 @@ import java.util.logging.Logger
 @HiltAndroidApp
 class FamilyPlannerApplication : Application() {
 
+    /**
+     * Différé : construire [NetworkMonitor] instancie toute la chaîne (session, dépôts, client
+     * Google). Fait dans `onCreate`, cela retardait la première image d'environ une seconde.
+     */
     @Inject
-    lateinit var networkMonitor: NetworkMonitor
+    lateinit var networkMonitor: Lazy<NetworkMonitor>
 
     /**
      * Garde une référence forte : java.util.logging ne retient les loggers que par référence
@@ -36,7 +44,8 @@ class FamilyPlannerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) enableHttpTrace()
-        networkMonitor.start()
+        // Hors du thread principal : le graphe est construit pendant que la première image s'affiche.
+        CoroutineScope(Dispatchers.Default).launch { networkMonitor.get().start() }
     }
 
     /**

@@ -16,6 +16,7 @@ import com.google.api.services.calendar.Calendar
 import com.google.api.services.calendar.model.AclRule
 import com.google.api.services.calendar.model.CalendarListEntry
 import com.google.api.services.calendar.model.Event
+import dagger.Lazy
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -25,9 +26,12 @@ import com.google.api.services.calendar.model.Calendar as GoogleCalendar
 
 @Singleton
 class GoogleCalendarRepositoryImpl @Inject constructor(
-    private val service: Calendar,
+    private val serviceProvider: Lazy<Calendar>,
     private val executor: ApiCallExecutor
 ) : GoogleCalendarRepository {
+
+    /** Client construit au premier appel, sur le thread IO de [ApiCallExecutor]. */
+    private val service: Calendar get() = serviceProvider.get()
 
     // -----------------------------------------------------------------------------------------
     // Agendas
