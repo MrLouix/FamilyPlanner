@@ -34,7 +34,15 @@ data class MonthData(
     val fromCache: Boolean = false
 ) {
     fun event(googleCalendarId: String, date: LocalDate): AppEvent? = events[googleCalendarId]?.get(date)
-    fun holidaysOn(date: LocalDate): List<Holiday> = holidays.filter { it.covers(date) }
+    fun holidaysOn(date: LocalDate): List<Holiday> = holidaysByDate[date] ?: holidays.filter { it.covers(date) }
+
+    /** Index par jour du mois, calculé une fois : la grille interroge chacune de ses 42 cases. */
+    private val holidaysByDate: Map<LocalDate, List<Holiday>> by lazy {
+        (1..month.lengthOfMonth()).associate { day ->
+            val date = month.atDay(day)
+            date to holidays.filter { it.covers(date) }
+        }
+    }
 }
 
 /** Résultat d'un chargement de mois. */

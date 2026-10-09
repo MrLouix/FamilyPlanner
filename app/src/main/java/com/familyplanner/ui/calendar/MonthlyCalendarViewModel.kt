@@ -44,8 +44,13 @@ data class PlanningContext(
     val calendars: List<AppCalendar>,
     val hiddenIds: Set<String>
 ) {
-    val visibleCalendars: List<AppCalendar> get() = calendars.filter { it.googleCalendarId !in hiddenIds }
-    val writableCalendars: List<AppCalendar> get() = calendars.filter { session.canWrite(it.googleCalendarId) }
+    // Calculés une fois par contexte : une nouvelle liste à chaque lecture forçait la grille à se
+    // recomposer entièrement.
+    val visibleCalendars: List<AppCalendar> = calendars.filter { it.googleCalendarId !in hiddenIds }
+    val writableCalendars: List<AppCalendar> = calendars.filter { session.canWrite(it.googleCalendarId) }
+
+    /** Couleur et code de chaque type, pour les bandes de la grille. */
+    val bandStyles: Map<String, BandStyle> = bandStylesOf(config)
 }
 
 /** Multi-sélection (§9.3). */

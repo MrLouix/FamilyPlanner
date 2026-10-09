@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Web Client ID OAuth2 : lu dans local.properties (non versionné), jamais écrit en dur dans le code.
@@ -45,6 +46,12 @@ android {
         }
     }
 
+    // Variantes créées par le plugin Baseline Profile à partir de release : signées avec la clé
+    // debug pour s'installer sur l'appareil de test et garder le même client OAuth que le debug.
+    buildTypes.matching { it.name == "nonMinifiedRelease" || it.name == "benchmarkRelease" }.configureEach {
+        signingConfig = signingConfigs.getByName("debug")
+    }
+
     // La cible JVM de Kotlin suit targetCompatibility (Kotlin intégré à AGP 9)
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -78,6 +85,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
+
+    // Baseline Profile : généré par le module :baselineprofile, installé par ProfileInstaller
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     // Compose
     implementation(platform(libs.androidx.compose.bom))

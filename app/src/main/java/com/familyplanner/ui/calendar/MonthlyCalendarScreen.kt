@@ -240,9 +240,9 @@ fun MonthlyCalendarScreen(
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                     MonthGrid(
                         month = monthOf(page),
-                        config = context.config,
                         calendars = context.visibleCalendars,
-                        dataFor = ::dataFor,
+                        bandStyles = context.bandStyles,
+                        months = months,
                         selected = selection.dates,
                         today = today,
                         onTap = { if (selection.active) viewModel.toggle(it) else dayViewModel.open(it) },
