@@ -2,6 +2,12 @@ package com.familyplanner.ui.calendar
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -218,7 +224,14 @@ fun MonthlyCalendarScreen(
             if (context.visibleCalendars.isEmpty()) {
                 Text("Aucun calendrier affiché. Modifiez le filtre ou demandez un accès à l'administrateur.", Modifier.padding(16.dp))
             }
-            CalendarLegend(context.visibleCalendars, showSchool = context.config.meta.schoolZone != null)
+            CalendarLegend(
+                calendars = context.calendars,
+                hiddenIds = context.hiddenIds,
+                showSchool = context.config.meta.schoolZone != null,
+                onToggle = { id ->
+                    viewModel.setHidden(if (id in context.hiddenIds) context.hiddenIds - id else context.hiddenIds + id)
+                }
+            )
             PullToRefreshBox(
                 isRefreshing = status.loading,
                 onRefresh = viewModel::refresh,
@@ -270,26 +283,42 @@ fun MonthlyCalendarScreen(
 }
 
 /**
- * Légende en haut de l'écran : un calendrier par pastille, à sa couleur, numérotée dans l'ordre
- * des bandes de chaque case (de haut en bas).
+ * Légende en haut de l'écran, qui sert aussi de filtre : une pastille par calendrier accessible.
+ * Visible : pleine, à sa couleur, numérotée dans l'ordre des bandes (de haut en bas). Masqué :
+ * même forme, vide, bordée de sa couleur. Toucher une pastille affiche ou masque le calendrier,
+ * comme le menu « Calendriers affichés » (même préférence locale).
  */
 @Composable
-private fun CalendarLegend(calendars: List<AppCalendar>, showSchool: Boolean) {
+private fun CalendarLegend(
+    calendars: List<AppCalendar>,
+    hiddenIds: Set<String>,
+    showSchool: Boolean,
+    onToggle: (String) -> Unit
+) {
     if (calendars.isEmpty()) return
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        calendars.forEachIndexed { index, calendar ->
-            val background = parseColor(calendar.color)
+        var bandNumber = 0
+        calendars.forEach { calendar ->
+            val visible = calendar.googleCalendarId !in hiddenIds
+            val color = parseColor(calendar.color)
+            val shape = RoundedCornerShape(8.dp)
+            val label = if (visible) "${++bandNumber}  ${calendar.name}" else calendar.name
             Text(
-                "${index + 1}  ${calendar.name}",
-                color = contentColorFor(background),
+                label,
+                color = if (visible) contentColorFor(color) else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                modifier = Modifier.background(background, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+                modifier = Modifier
+                    .clip(shape)
+                    .then(if (visible) Modifier.background(color, shape) else Modifier.border(2.dp, color, shape))
+                    .toggleable(value = visible, role = Role.Switch, onValueChange = { onToggle(calendar.googleCalendarId) })
+                    .semantics { stateDescription = if (visible) "affiché" else "masqué" }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
         if (showSchool) {
