@@ -46,7 +46,7 @@ private fun ScreenColumn(content: @Composable () -> Unit) {
 fun AuthScreen(errorMessage: String?, onSignIn: () -> Unit, onRetry: (() -> Unit)?) {
     ScreenColumn {
         Spacer(Modifier.height(48.dp))
-        Text("Family Planner", style = MaterialTheme.typography.headlineLarge)
+        Text("Family planner", style = MaterialTheme.typography.headlineLarge)
         Text(
             "Les plannings de la famille, rangés dans Google Agenda.",
             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge
