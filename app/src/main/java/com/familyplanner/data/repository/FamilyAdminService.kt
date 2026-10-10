@@ -92,13 +92,14 @@ class FamilyAdminService @Inject constructor(
     suspend fun createCalendar(config: AppConfig, name: String, color: String, otherAdminEmails: List<String>): ApiResult<AppCalendar> {
         val marker = "$CALENDAR_MARKER config=${config.configCalendarId}"
         val known = config.calendars.map { it.googleCalendarId }.toSet()
+        val title = EventMapper.calendarTitle(config.meta.familyName, name)
         val list = calendars.listMyCalendars()
         if (list !is ApiResult.Ok) return list as ApiResult.Err
         val orphan = list.value.firstOrNull {
-            marker in it.description && it.googleCalendarId !in known && it.summary == name && it.role == CalendarRole.OWNER
+            marker in it.description && it.googleCalendarId !in known && it.summary == title && it.role == CalendarRole.OWNER
         }
         val id = orphan?.googleCalendarId ?: run {
-            val created = calendars.createCalendar(name, "Calendrier de la famille ${config.meta.familyName}, géré par FamilyPlanner.\n$marker")
+            val created = calendars.createCalendar(title, "Calendrier de la famille ${config.meta.familyName}, géré par FamilyPlanner.\n$marker")
             if (created !is ApiResult.Ok) return created as ApiResult.Err
             created.value
         }

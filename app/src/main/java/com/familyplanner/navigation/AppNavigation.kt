@@ -71,6 +71,6 @@ fun AppRoot(authViewModel: AuthViewModel = hiltViewModel()) {
         is AuthState.SetupIncomplete ->
             if (current.isAdmin) SetupWizardScreen()
             else SetupInProgressScreen(authViewModel::checkAgain, authViewModel::signOut)
-        is AuthState.Ready -> MainNavHost(onSignOut = authViewModel::signOut)
+        is AuthState.Ready -> MainNavHost(onSignOut = authViewModel::signOut, onSwitchFamily = authViewModel::switchFamily)
     }
 }

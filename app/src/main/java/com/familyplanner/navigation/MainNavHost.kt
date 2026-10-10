@@ -26,14 +26,15 @@ object Routes {
 
 /** Navigation de l'application, une fois la famille prête. */
 @Composable
-fun MainNavHost(onSignOut: () -> Unit) {
+fun MainNavHost(onSignOut: () -> Unit, onSwitchFamily: () -> Unit) {
     val navController = rememberNavController()
     NavHost(navController, startDestination = Routes.CALENDAR) {
         composable(Routes.CALENDAR) {
             MonthlyCalendarScreen(
                 onOpenAdmin = { navController.navigate(AdminRoutes.GRAPH) },
                 onOpenSummary = { navController.navigate(Routes.SUMMARY) },
-                onSignOut = onSignOut
+                onSignOut = onSignOut,
+                onSwitchFamily = onSwitchFamily
             )
         }
         composable(Routes.SUMMARY) {

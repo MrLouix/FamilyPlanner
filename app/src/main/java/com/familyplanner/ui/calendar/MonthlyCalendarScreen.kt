@@ -89,6 +89,7 @@ fun MonthlyCalendarScreen(
     onOpenAdmin: () -> Unit,
     onOpenSummary: () -> Unit,
     onSignOut: () -> Unit,
+    onSwitchFamily: () -> Unit,
     viewModel: MonthlyCalendarViewModel = hiltViewModel(),
     dayViewModel: DaySheetViewModel = hiltViewModel()
 ) {
@@ -202,6 +203,10 @@ fun MonthlyCalendarScreen(
                             )
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Calendriers affichés…") }, onClick = { showAccount = false; showFilter = true })
+                            // La liste des familles se lit en ligne
+                            if (!context.offline) {
+                                DropdownMenuItem(text = { Text("Changer de famille") }, onClick = { showAccount = false; onSwitchFamily() })
+                            }
                             DropdownMenuItem(text = { Text("Se déconnecter") }, onClick = { showAccount = false; onSignOut() })
                         }
                     }

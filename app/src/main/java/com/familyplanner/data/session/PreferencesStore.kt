@@ -34,6 +34,14 @@ class PreferencesStore @Inject constructor(@ApplicationContext private val conte
         context.dataStore.edit { it[hiddenCalendarsKey] = ids }
     }
 
+    /** Changement de famille : famille mémorisée et filtre (propre à ses calendriers) effacés. */
+    suspend fun clearFamily() {
+        context.dataStore.edit {
+            it.remove(configCalendarIdKey)
+            it.remove(hiddenCalendarsKey)
+        }
+    }
+
     suspend fun clear() {
         context.dataStore.edit { it.clear() }
     }
