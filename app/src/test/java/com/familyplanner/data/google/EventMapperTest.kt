@@ -180,4 +180,13 @@ class EventMapperTest {
         assertEquals(LocalDate.of(2026, 5, 1), EventMapper.toPublicHoliday(ferie)!!.endInclusive)
         assertNull(EventMapper.toPublicHoliday(observance))
     }
+
+    @Test
+    fun `le nom de famille se lit dans le titre de l'agenda de config, ancien ou nouveau`() {
+        assertEquals("FamilyPlanner – Martin – Léa", EventMapper.calendarTitle("Martin", "Léa"))
+        val title = EventMapper.calendarTitle("Dupont – Durand", EventMapper.CONFIG_CALENDAR_NAME)
+        assertEquals("Dupont – Durand", EventMapper.familyNameFromConfigTitle(title))
+        assertEquals("Martin", EventMapper.familyNameFromConfigTitle("FamilyPlanner – Martin (config)"))
+        assertEquals("Agenda renommé", EventMapper.familyNameFromConfigTitle("Agenda renommé"))
+    }
 }

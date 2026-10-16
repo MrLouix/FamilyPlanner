@@ -10,3 +10,6 @@ gradlew text eol=lf
 *.jar  binary
 *.png  binary
 *.webp binary
+
+# Fichiers générés (Baseline Profile) : repliés dans les PR GitHub, exclus des statistiques
+app/src/release/generated/** linguist-generated=true

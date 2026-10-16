@@ -162,6 +162,22 @@ Sans `WEB_CLIENT_ID`, le build réussit avec un avertissement, mais la connexion
 
 La signature release n'est pas encore configurée.
 
+### Baseline Profile (performances au démarrage)
+
+Le profil `app/src/release/generated/baselineProfiles/` liste le code à compiler dès
+l'installation (démarrage, connexion, vue mensuelle). Il ne s'applique qu'aux builds non
+débogables : en debug, Compose reste lent au premier affichage, c'est normal.
+
+À régénérer quand les écrans principaux changent, avec un émulateur Android 13+ connecté dont le
+compte Google a déjà autorisé l'application et appartient à une famille :
+
+```bash
+./gradlew :app:generateBaselineProfile   # environ 10 minutes
+```
+
+Pour juger des performances, installer la variante optimisée (signée avec la clé debug) :
+`./gradlew :app:installBenchmarkRelease`.
+
 ## Installer sur un smartphone
 
 L'APK produit par `assembleDebug` est signé avec la clé **debug** du poste de compilation ; c'est

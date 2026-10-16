@@ -29,6 +29,18 @@ object EventMapper {
     const val DEFAULT_PUBLIC_HOLIDAYS_CAL_ID = "fr.french#holiday@group.v.calendar.google.com"
     const val NOTE_MAX_LENGTH = 500
 
+    const val CONFIG_CALENDAR_NAME = "config"
+    const val HOLIDAYS_CALENDAR_NAME = "Congés collectifs"
+
+    /** Titre dans Google Agenda d'un agenda créé par l'application. */
+    fun calendarTitle(familyName: String, name: String) = "FamilyPlanner – $familyName – $name"
+
+    /** Nom de famille lu dans le titre de l'agenda de config (aussi l'ancien « … (config) »). */
+    fun familyNameFromConfigTitle(title: String): String =
+        CONFIG_TITLE_REGEX.find(title)?.groupValues?.get(1) ?: title
+
+    private val CONFIG_TITLE_REGEX = Regex("^FamilyPlanner – (.*?)(?: – $CONFIG_CALENDAR_NAME| \\($CONFIG_CALENDAR_NAME\\))$")
+
     /** Date des entrées techniques de l'agenda de configuration (§4.1). */
     val CONFIG_ENTRY_DATE: LocalDate = LocalDate.of(2000, 1, 1)
 

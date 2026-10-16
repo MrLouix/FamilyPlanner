@@ -6,4 +6,15 @@
         Variante sombre : values-night/themes.xml (évite le flash blanc en mode sombre).
     -->
     <style name="Theme.FamilyPlanner" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+        Écran de démarrage (core-splashscreen) : le logo reste affiché pendant la connexion
+        silencieuse, au lieu d'un écran « Connexion… » (MainActivity).
+    -->
+    <style name="Theme.FamilyPlanner.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.FamilyPlanner</item>
+    </style>
 </resources>

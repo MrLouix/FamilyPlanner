@@ -319,6 +319,20 @@ class SessionManager @Inject constructor(
         if (!current.offline) _state.value = current.copy(offline = true)
     }
 
+    /**
+     * « Changer de famille » : la famille mémorisée et le cache local (une seule famille à la
+     * fois) sont effacés, puis les familles accessibles sont proposées. Le compte Google et
+     * l'autorisation Agenda sont conservés.
+     */
+    suspend fun switchFamily() {
+        _state.value = AuthState.Loading
+        preferences.clearFamily()
+        offlineSource.clear()
+        planningStore.clear()
+        _config.value = null
+        resolveFamily()
+    }
+
     /** Déconnexion : identifiants, cache local et famille mémorisée effacés (§7.2). */
     suspend fun signOut() {
         auth.signOut()

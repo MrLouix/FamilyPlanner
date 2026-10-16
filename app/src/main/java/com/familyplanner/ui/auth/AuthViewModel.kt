@@ -49,6 +49,11 @@ class AuthViewModel @Inject constructor(
         session.signOut()
     }
 
+    fun switchFamily() = viewModelScope.launch {
+        _join.value = JoinUiState()
+        session.switchFamily()
+    }
+
     /** Compte connecté, pour reconnaître les familles qu'il a lui-même créées. */
     val email: String? get() = session.email
 

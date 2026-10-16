@@ -154,7 +154,9 @@ class AdminViewModel @Inject constructor(
     fun updateCalendar(calendar: AppCalendar, name: String, color: String) = mutate("Enregistrement…", reloadMembers = false) { config ->
         val updated = calendar.copy(name = name, color = color)
         configRepository.saveCalendarDef(config.configCalendarId, updated).errorOrNull()?.let { return@mutate it.userMessage }
-        if (name != calendar.name) calendars.renameCalendar(calendar.googleCalendarId, name)
+        if (name != calendar.name) {
+            calendars.renameCalendar(calendar.googleCalendarId, EventMapper.calendarTitle(config.meta.familyName, name))
+        }
         if (color != calendar.color) calendars.subscribe(calendar.googleCalendarId, color, hidden = false)
         null
     }

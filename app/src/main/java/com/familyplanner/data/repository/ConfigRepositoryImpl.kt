@@ -46,7 +46,7 @@ class ConfigRepositoryImpl @Inject constructor(
 
     private fun CalendarListItem.toCandidate() = FamilyCandidate(
         configCalendarId = googleCalendarId,
-        familyName = familyNameFromTitle(summary),
+        familyName = EventMapper.familyNameFromConfigTitle(summary),
         role = role,
         ownerEmail = ownerEmail
     )
@@ -58,7 +58,7 @@ class ConfigRepositoryImpl @Inject constructor(
         // 1. Agenda de configuration, avec le marqueur dans la description
         val configId = existingConfigCalendarId ?: run {
             val created = calendars.createCalendar(
-                name = "FamilyPlanner – $familyName (config)",
+                name = EventMapper.calendarTitle(familyName, EventMapper.CONFIG_CALENDAR_NAME),
                 description = "Agenda technique de FamilyPlanner : ne pas modifier.\n${EventMapper.CONFIG_MARKER}"
             )
             if (created !is ApiResult.Ok) return created
@@ -104,7 +104,7 @@ class ConfigRepositoryImpl @Inject constructor(
         if (list !is ApiResult.Ok) return list as ApiResult.Err
         list.value.firstOrNull { marker in it.description }?.let { return ApiResult.Ok(it.googleCalendarId) }
         return calendars.createCalendar(
-            name = "FamilyPlanner – $familyName (congés collectifs)",
+            name = EventMapper.calendarTitle(familyName, EventMapper.HOLIDAYS_CALENDAR_NAME),
             description = "Congés collectifs de la famille, gérés par FamilyPlanner.\n$marker"
         )
     }
@@ -188,11 +188,4 @@ class ConfigRepositoryImpl @Inject constructor(
 
     override suspend fun deleteEventType(configCalendarId: String, typeId: String) =
         deleteEntry(configCalendarId, EventMapper.typeEventId(typeId))
-
-    companion object {
-        private val TITLE_REGEX = Regex("^FamilyPlanner – (.*) \\(config\\)$")
-
-        fun familyNameFromTitle(title: String): String =
-            TITLE_REGEX.find(title)?.groupValues?.get(1) ?: title
-    }
 }
