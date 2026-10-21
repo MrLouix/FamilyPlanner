@@ -31,7 +31,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +46,7 @@ import com.familyplanner.data.model.AppCalendar
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.HolidaySource
 import com.familyplanner.data.planning.MonthData
+import com.familyplanner.platform.NoFontPadding
 import com.familyplanner.ui.common.contentColorFor
 import com.familyplanner.ui.common.parseColor
 import java.time.LocalDate
@@ -225,7 +225,7 @@ private fun Bands(
                         band.code,
                         TextStyle(
                             color = band.contentColor, fontSize = codeSize, lineHeight = codeSize, fontWeight = FontWeight.Bold,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            platformStyle = NoFontPadding
                         ),
                         overflow = TextOverflow.Clip, softWrap = false, maxLines = 1, constraints = maxWidth
                     )

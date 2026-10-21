@@ -38,7 +38,7 @@ val desktopClientId = setting("DESKTOP_CLIENT_ID")
 val desktopClientSecret = setting("DESKTOP_CLIENT_SECRET")
 val appVersion = "1.0.0"
 
-val generateDesktopBuildConfig by tasks.registering {
+val generateDesktopBuildConfig = tasks.register("generateDesktopBuildConfig") {
     val outputDir = layout.buildDirectory.dir("generated/buildConfig/kotlin")
     val clientId = desktopClientId
     val clientSecret = desktopClientSecret

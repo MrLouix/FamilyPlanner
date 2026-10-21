@@ -3,6 +3,7 @@ package com.familyplanner.desktop
 import com.familyplanner.AppLog
 import com.familyplanner.data.repository.GoogleIdentity
 import com.familyplanner.data.repository.SCOPE_CALENDAR
+import com.google.api.client.auth.oauth2.AuthorizationCodeFlow
 import com.google.api.client.auth.oauth2.Credential
 import com.google.api.client.auth.oauth2.TokenResponseException
 import com.google.api.client.extensions.java6.auth.oauth2.AuthorizationCodeInstalledApp
@@ -36,7 +37,7 @@ class GoogleOAuthClient(
     private val jsonFactory = GsonFactory.getDefaultInstance()
     private val identityFile get() = File(dataDir, "account.properties")
 
-    private val flow: GoogleAuthorizationCodeFlow by lazy {
+    private val flow: AuthorizationCodeFlow by lazy {
         GoogleAuthorizationCodeFlow.Builder(transport, jsonFactory, clientId, clientSecret, SCOPES)
             .setDataStoreFactory(FileDataStoreFactory(File(dataDir, "oauth")))
             .setAccessType("offline")

@@ -8,12 +8,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import com.familyplanner.ui.common.INVITATION_SUBJECT
 import com.familyplanner.ui.common.invitationText
 
 /*
  * Écrans : fonctions propres à la plateforme (le module :desktop déclare les mêmes).
  */
+
+/** Texte sans marge de police : lettres des bandeaux centrées dans leur hauteur. */
+val NoFontPadding: PlatformTextStyle? = PlatformTextStyle(includeFontPadding = false)
 
 @Composable
 fun currentUiContext(): UiContext = LocalContext.current

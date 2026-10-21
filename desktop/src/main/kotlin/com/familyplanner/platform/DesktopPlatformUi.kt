@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.PlatformTextStyle
 import com.familyplanner.AppLog
 import com.familyplanner.ui.common.INVITATION_SUBJECT
 import com.familyplanner.ui.common.invitationText
@@ -20,6 +21,9 @@ import java.net.URLEncoder
 /*
  * Équivalents bureau des fonctions d'écran d'Android (app/…/platform/PlatformUi.kt).
  */
+
+/** Le bureau n'ajoute pas de marge de police : rien à retirer. */
+val NoFontPadding: PlatformTextStyle? = null
 
 @Composable
 fun currentUiContext(): UiContext = UiContext
