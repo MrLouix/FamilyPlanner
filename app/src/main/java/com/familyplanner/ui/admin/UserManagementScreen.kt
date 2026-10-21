@@ -25,19 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.familyplanner.data.model.CalendarRole
 import com.familyplanner.data.repository.MemberAccess
 import com.familyplanner.ui.common.MemberDialog
-import com.familyplanner.ui.common.shareInvitation
+import com.familyplanner.platform.rememberInvitationSharer
 
 /** Membres et accès (§9.5). */
 @Composable
 fun UserManagementScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val config = viewModel.config.collectAsState().value ?: return
-    val context = LocalContext.current
+    val shareInvitation = rememberInvitationSharer()
     var editing by remember { mutableStateOf<MemberAccess?>(null) }
     var inviting by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<MemberAccess?>(null) }
@@ -50,7 +49,7 @@ fun UserManagementScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
             ExtendedFloatingActionButton(onClick = { inviting = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Inviter") })
         }
     ) {
-        OutlinedButton(onClick = { shareInvitation(context, config.meta.familyName, config.configCalendarId) }) { Text("Partager l'invitation") }
+        OutlinedButton(onClick = { shareInvitation(config.meta.familyName, config.configCalendarId) }) { Text("Partager l'invitation") }
         if (state.adminCount == 1) Text("Conseil : nommez un second administrateur.", style = MaterialTheme.typography.bodySmall)
         val members = state.members ?: return@AdminScaffold
         members.sortedBy { it.user.displayName.lowercase() }.forEach { member ->

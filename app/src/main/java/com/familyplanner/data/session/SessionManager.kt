@@ -1,10 +1,5 @@
 package com.familyplanner.data.session
 
-import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
-import android.net.ConnectivityManager
-import dagger.hilt.android.qualifiers.ApplicationContext
 import com.familyplanner.AppLog
 import com.familyplanner.data.google.ApiResult
 import com.familyplanner.data.google.ErrorKind
@@ -18,6 +13,9 @@ import com.familyplanner.data.repository.AuthorizeResult
 import com.familyplanner.data.repository.ConfigRepository
 import com.familyplanner.data.repository.GoogleCalendarRepository
 import com.familyplanner.data.repository.IdentityResult
+import com.familyplanner.platform.ConsentRequest
+import com.familyplanner.platform.ConsentResponse
+import com.familyplanner.platform.UiContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +29,7 @@ import javax.inject.Singleton
 sealed class AuthState {
     object Idle : AuthState()
     object Loading : AuthState()
-    data class NeedsCalendarPermission(val pendingIntent: PendingIntent) : AuthState()
+    data class NeedsCalendarPermission(val pendingIntent: ConsentRequest) : AuthState()
     /** Aucune famille trouvée → écran Créer / Rejoindre. */
     data class NoFamily(val email: String) : AuthState()
     /** Famille(s) trouvée(s) : l'utilisateur choisit et confirme, même s'il n'y en a qu'une (§8.1). */
@@ -53,7 +51,7 @@ sealed class AuthState {
  */
 @Singleton
 class SessionManager @Inject constructor(
-    @ApplicationContext private val appContext: Context,
+    private val connectivity: DeviceConnectivity,
     private val auth: AuthService,
     private val configRepository: ConfigRepository,
     private val calendarRepository: GoogleCalendarRepository,
@@ -74,19 +72,19 @@ class SessionManager @Inject constructor(
     private var started = false
 
     /** Connexion silencieuse au démarrage (une seule fois par processus). */
-    suspend fun start(activityContext: Context) {
+    suspend fun start(activityContext: UiContext) {
         if (started) return
         started = true
         _state.value = AuthState.Loading
         when (auth.signIn(activityContext, silent = true)) {
             is IdentityResult.Success -> authorizeAndResolve()
             // Démarrage sans réseau : dernière session connue, en lecture seule (§11).
-            else -> if (!isOnline(appContext.getSystemService(ConnectivityManager::class.java)) && tryOffline()) Unit
+            else -> if (!connectivity.isOnline() && tryOffline()) Unit
                     else _state.value = AuthState.Idle
         }
     }
 
-    suspend fun signIn(activityContext: Context) {
+    suspend fun signIn(activityContext: UiContext) {
         _state.value = AuthState.Loading
         when (val identity = auth.signIn(activityContext, silent = false)) {
             is IdentityResult.Success -> authorizeAndResolve()
@@ -106,7 +104,7 @@ class SessionManager @Inject constructor(
         }
     }
 
-    suspend fun onConsentResult(data: Intent?) {
+    suspend fun onConsentResult(data: ConsentResponse?) {
         _state.value = AuthState.Loading
         when (val result = auth.handleConsentResult(data)) {
             AuthorizeResult.Granted -> resolveFamily()
@@ -353,4 +351,9 @@ interface OfflineSessionSource {
     suspend fun saveSession(config: AppConfig, session: Session)
     suspend fun loadSession(): Pair<AppConfig, Session>?
     suspend fun clear()
+}
+
+/** État du réseau au démarrage, avant que le suivi de ses changements ne commence (§11). */
+interface DeviceConnectivity {
+    suspend fun isOnline(): Boolean
 }

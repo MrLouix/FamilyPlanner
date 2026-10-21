@@ -1,7 +1,5 @@
 package com.familyplanner.ui.auth
 
-import android.content.Context
-import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.familyplanner.data.google.ApiResult
@@ -9,6 +7,8 @@ import com.familyplanner.data.google.ErrorKind
 import com.familyplanner.data.model.FamilyCandidate
 import com.familyplanner.data.session.AuthState
 import com.familyplanner.data.session.SessionManager
+import com.familyplanner.platform.ConsentResponse
+import com.familyplanner.platform.UiContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +36,11 @@ class AuthViewModel @Inject constructor(
     private val _join = MutableStateFlow(JoinUiState())
     val join: StateFlow<JoinUiState> = _join.asStateFlow()
 
-    fun start(activityContext: Context) = viewModelScope.launch { session.start(activityContext) }
+    fun start(activityContext: UiContext) = viewModelScope.launch { session.start(activityContext) }
 
-    fun signIn(activityContext: Context) = viewModelScope.launch { session.signIn(activityContext) }
+    fun signIn(activityContext: UiContext) = viewModelScope.launch { session.signIn(activityContext) }
 
-    fun onConsentResult(data: Intent?) = viewModelScope.launch { session.onConsentResult(data) }
+    fun onConsentResult(data: ConsentResponse?) = viewModelScope.launch { session.onConsentResult(data) }
 
     fun retry() = viewModelScope.launch { session.retry() }
 

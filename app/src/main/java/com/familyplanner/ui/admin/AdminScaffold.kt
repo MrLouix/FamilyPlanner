@@ -23,9 +23,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.familyplanner.ui.common.shareInvitation
+import com.familyplanner.platform.rememberInvitationSharer
 
 /** Structure commune des écrans d'administration : titre, retour, messages, tirer pour recharger. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +73,7 @@ fun AdminScaffold(
 /** Accueil de l'administration (admins uniquement). */
 @Composable
 fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
-    val context = LocalContext.current
+    val shareInvitation = rememberInvitationSharer()
     val config = viewModel.config.value ?: return
     AdminScaffold("Administration", onBack, null, null, null) {
         Text(config.meta.familyName, style = MaterialTheme.typography.titleLarge)
@@ -88,7 +87,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit, onOpen: (String) 
                 Text(label, Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
             }
         }
-        Card(Modifier.fillMaxWidth().clickable { shareInvitation(context, config.meta.familyName, config.configCalendarId) }) {
+        Card(Modifier.fillMaxWidth().clickable { shareInvitation(config.meta.familyName, config.configCalendarId) }) {
             Column(Modifier.padding(20.dp)) {
                 Text("Partager l'invitation", style = MaterialTheme.typography.titleMedium)
                 Text("Code à envoyer aux membres invités, en secours de l'e-mail de Google.", style = MaterialTheme.typography.bodySmall)
