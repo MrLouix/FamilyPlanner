@@ -153,7 +153,6 @@ class ConfigRepositoryImpl @Inject constructor(
         if (inserted is ApiResult.Err && inserted.error.kind == ErrorKind.CONFLICT) {
             return executor.execute("config events.patch") {
                 service.events().patch(configId, eventId, body.setStatus("confirmed")).execute()
-                Unit
             }
         }
         return inserted

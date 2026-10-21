@@ -1,0 +1,87 @@
+# Vérifie à chaque push que l'application Android et l'application de bureau compilent et que
+# leurs tests passent, puis produit l'installateur Windows (.exe / .msi) et une version portable.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (tests unitaires + APK debug)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Licences du SDK Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Tests et APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Rapport des tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: app/build/reports/tests/
+
+  desktop:
+    name: Bureau (tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests (code partagé + bureau)
+        # Écran virtuel pour les tests d'interface Compose
+        run: xvfb-run --auto-servernum ./gradlew :desktop:test --stacktrace
+      - name: Rapport des tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-test-reports
+          path: desktop/build/reports/tests/
+
+  windows:
+    name: Installateur Windows
+    needs: desktop
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Installateurs et version portable
+        shell: bash
+        env:
+          # Client OAuth « Application de bureau » (voir README) ; sans lui, l'application
+          # s'ouvre mais la connexion Google est impossible.
+          DESKTOP_CLIENT_ID: ${{ secrets.DESKTOP_CLIENT_ID }}
+          DESKTOP_CLIENT_SECRET: ${{ secrets.DESKTOP_CLIENT_SECRET }}
+        run: ./gradlew :desktop:packageExe :desktop:packageMsi :desktop:createDistributable --stacktrace
+      - name: Archive portable
+        shell: pwsh
+        run: Compress-Archive -Path desktop/build/compose/binaries/main/app/FamilyPlanner -DestinationPath FamilyPlanner-windows-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FamilyPlanner-windows
+          path: |
+            desktop/build/compose/binaries/main/exe/*.exe
+            desktop/build/compose/binaries/main/msi/*.msi
+            FamilyPlanner-windows-portable.zip

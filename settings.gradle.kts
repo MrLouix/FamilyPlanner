@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "FamilyPlanner"
 include(":app")
 include(":baselineprofile")
+include(":desktop")

@@ -1,13 +1,12 @@
 package com.familyplanner.data.cache
 
-import android.content.Context
 import com.familyplanner.AppLog
 import com.familyplanner.data.model.AppConfig
 import com.familyplanner.data.model.AppEvent
 import com.familyplanner.data.model.Holiday
 import com.familyplanner.data.model.Session
 import com.familyplanner.data.session.OfflineSessionSource
-import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -15,6 +14,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.YearMonth
 import javax.inject.Inject
+import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /** Saisies et jours fériés d'un mois, avec l'heure du dernier chargement réussi. */
@@ -26,6 +26,11 @@ data class CachedMonth(
     val holidays: List<Holiday>,
     val lastViewedEpochMs: Long = loadedAtEpochMs
 )
+
+/** Dossier du cache local, fourni par la plateforme. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class CacheDir
 
 /** Cache des mois, séparé pour pouvoir le remplacer dans les tests. */
 interface MonthCache {
@@ -45,11 +50,11 @@ private data class CachedSession(val config: AppConfig, val session: Session, va
  */
 @Singleton
 class LocalCacheManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @CacheDir private val baseDir: Lazy<File>
 ) : OfflineSessionSource, MonthCache {
 
     /** Créé au premier accès, toujours depuis [io] : aucun accès disque sur le thread principal. */
-    private val dir by lazy { File(context.filesDir, "cache").apply { mkdirs() } }
+    private val dir by lazy { baseDir.get().apply { mkdirs() } }
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun monthFile(month: YearMonth) = File(dir, "month-$month.json")

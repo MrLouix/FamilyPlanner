@@ -1,6 +1,6 @@
 # FamilyPlanner
 
-Application Android pour partager, en famille, des calendriers où l'on indique pour chaque jour un
+Application Android (et [de bureau](#application-de-bureau-windows-macos-linux)) pour partager, en famille, des calendriers où l'on indique pour chaque jour un
 **type de journée** (« Télétravail », « Congé », « Matin travail »…) avec une note facultative.
 
 Il n'y a ni serveur ni base de données : tout est stocké dans des agendas **Google Calendar**, que
@@ -231,6 +231,61 @@ Réinstaller le nouvel APK par-dessus l'ancien suffit **si** il est signé avec 
 (donc produit depuis le même poste). Depuis un autre PC, la clé change : désinstaller d'abord
 l'application sur le téléphone, sinon l'installation est refusée.
 
+## Application de bureau (Windows, macOS, Linux)
+
+Le module `desktop/` est la même application en fenêtre : il compile directement le code de
+`app/` (modèles, dépôts, ViewModels, écrans Compose) avec Compose Multiplatform. Seuls les
+fichiers propres à Android sont remplacés (fichiers `Desktop*.kt`, mêmes noms de classes) :
+
+| Android (`app/`) | Bureau (`desktop/`) |
+|---|---|
+| Credential Manager + AuthorizationClient | Connexion dans le navigateur (OAuth « application de bureau », PKCE, port local) |
+| DataStore | `preferences.json` |
+| `ConnectivityManager` | Requête légère vers Google toutes les 15 s |
+| Hilt | `DesktopAppGraph` (mêmes classes, construites à la main) |
+| Geste retour | Touche Échap |
+| Feuille de partage | Invitation copiée dans le presse-papiers, ou envoyée par la messagerie |
+
+Les fichiers exclus sont listés dans [desktop/build.gradle.kts](desktop/build.gradle.kts). Un
+fichier d'`app/` qui utilise une API Android doit y être ajouté et avoir son équivalent bureau :
+sinon `:desktop` ne compile plus, et la CI le signale.
+
+### Client OAuth « Application de bureau »
+
+Dans le même projet Google Cloud : **Identifiants → Créer un ID client OAuth** → type
+**Application de bureau**. Copier l'ID client et le code secret dans `local.properties` :
+
+```properties
+DESKTOP_CLIENT_ID=123456789-xyz.apps.googleusercontent.com
+DESKTOP_CLIENT_SECRET=GOCSPX-…
+```
+
+Pour Google, le « secret » d'un client de bureau n'est pas confidentiel : il est livré avec
+l'application, et c'est PKCE qui protège l'échange. Il reste hors du dépôt par principe. En CI,
+les mêmes valeurs sont lues dans les secrets `DESKTOP_CLIENT_ID` et `DESKTOP_CLIENT_SECRET` du
+dépôt (**Settings → Secrets and variables → Actions**).
+
+À la connexion, le navigateur s'ouvre (choix du compte, consentement), puis l'application
+reprend la main. Le jeton de rafraîchissement est conservé dans le dossier de l'utilisateur
+(`%LOCALAPPDATA%\FamilyPlanner` sous Windows), avec le cache hors ligne : la connexion est
+silencieuse aux démarrages suivants. « Se déconnecter » efface ces fichiers.
+
+### Lancer, tester, empaqueter
+
+```bash
+./gradlew :desktop:run                 # lancer l'application
+./gradlew :desktop:test                # tests du bureau + tests unitaires de app/ (code partagé)
+./gradlew :desktop:packageExe          # installateur Windows (.exe), à lancer sous Windows
+./gradlew :desktop:createDistributable # version portable : desktop/build/compose/binaries/main/app/
+```
+
+L'installateur embarque Java : rien d'autre à installer. Il s'installe pour l'utilisateur
+courant, sans droits d'administrateur. Windows SmartScreen avertit au premier lancement, car
+l'installateur n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
+
+La [CI](.github/workflows/ci.yml) produit à chaque push l'installateur `.exe`, le `.msi` et une
+archive portable (artefact **FamilyPlanner-windows** de l'exécution GitHub Actions).
+
 ## Structure
 
 ```
@@ -238,7 +293,9 @@ app/src/main/java/com/familyplanner/
 ├── data/          # modèles, repositories (Google Calendar, config, auth), cache
 ├── di/            # modules Hilt, gestion du token d'accès
 ├── navigation/    # graphe de navigation
+├── platform/      # types et fonctions propres à la plateforme (équivalents dans desktop/)
 └── ui/            # écrans Compose : auth, calendar, event, summary, admin, theme
+desktop/           # application de bureau : remplacements des fichiers Android, packaging
 docs/
 ├── FamilyPlanner_v3.md    # spécification fonctionnelle et technique
 ├── ETAT_AVANCEMENT.md     # état du code, défauts connus (B01…B28)

@@ -1,7 +1,5 @@
 package com.familyplanner.ui.common
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -241,19 +239,13 @@ fun MessageBox(message: String, actionLabel: String? = null, onAction: () -> Uni
     }
 }
 
-/** Feuille de partage Android avec le code d'invitation (§8.2). */
-fun shareInvitation(context: Context, familyName: String, code: String) {
-    val text = """
-        Rejoins la famille « $familyName » sur FamilyPlanner.
-        1. Installe l'application et connecte-toi avec l'adresse Gmail à laquelle je t'ai invité(e).
-        2. Choisis « Rejoindre une famille ».
-        3. Si la famille n'est pas trouvée automatiquement, colle ce code d'invitation :
-        $code
-    """.trimIndent()
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Invitation FamilyPlanner")
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(intent, "Partager l'invitation").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
+const val INVITATION_SUBJECT = "Invitation FamilyPlanner"
+
+/** Texte de l'invitation (§8.2), partagé par la plateforme (feuille de partage, e-mail…). */
+fun invitationText(familyName: String, code: String): String = """
+    Rejoins la famille « $familyName » sur FamilyPlanner.
+    1. Installe l'application et connecte-toi avec l'adresse Gmail à laquelle je t'ai invité(e).
+    2. Choisis « Rejoindre une famille ».
+    3. Si la famille n'est pas trouvée automatiquement, colle ce code d'invitation :
+    $code
+""".trimIndent()

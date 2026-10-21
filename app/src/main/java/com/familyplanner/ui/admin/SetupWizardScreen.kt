@@ -31,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.familyplanner.data.holidays.SchoolHolidaysSource
@@ -42,14 +41,14 @@ import androidx.compose.material3.FilterChip
 import com.familyplanner.ui.common.MemberDialog
 import com.familyplanner.ui.common.NameColorDialog
 import com.familyplanner.ui.common.PALETTE
-import com.familyplanner.ui.common.shareInvitation
+import com.familyplanner.platform.rememberInvitationSharer
 
 /** Assistant de création en 6 étapes (§8.3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
-    val context = LocalContext.current
+    val shareInvitation = rememberInvitationSharer()
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = state.step in 4..6 && !state.busy) { viewModel.goTo(state.step - 1) }
@@ -167,7 +166,7 @@ fun SetupWizardScreen(viewModel: SetupWizardViewModel = hiltViewModel()) {
                     Text("Récapitulatif", style = MaterialTheme.typography.headlineSmall)
                     Text("${config.calendars.size} calendrier(s) créé(s), ${config.eventTypes.size} type(s), ${config.users.size - 1} membre(s) invité(s).")
                     Text("Chaque membre reçoit un e-mail de Google. Envoyez-lui aussi le code d'invitation, en secours.")
-                    OutlinedButton(onClick = { shareInvitation(context, config.meta.familyName, config.configCalendarId) }) {
+                    OutlinedButton(onClick = { shareInvitation(config.meta.familyName, config.configCalendarId) }) {
                         Text("Partager l'invitation")
                     }
                     Button(onClick = viewModel::finish, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {

@@ -61,3 +61,10 @@ fun isOnline(connectivity: ConnectivityManager): Boolean {
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
+
+/** Réseau au démarrage, lu auprès d'Android. */
+class AndroidDeviceConnectivity @Inject constructor(
+    @ApplicationContext private val context: Context
+) : DeviceConnectivity {
+    override suspend fun isOnline(): Boolean = isOnline(context.getSystemService(ConnectivityManager::class.java))
+}

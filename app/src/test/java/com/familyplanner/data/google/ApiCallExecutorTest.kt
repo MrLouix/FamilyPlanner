@@ -4,6 +4,7 @@ import com.google.api.client.googleapis.json.GoogleJsonError
 import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.http.HttpHeaders
 import com.google.api.client.http.HttpResponseException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -14,6 +15,8 @@ import org.junit.Test
 import java.net.UnknownHostException
 import kotlin.random.Random
 
+// currentTime : temps virtuel du planificateur de test
+@OptIn(ExperimentalCoroutinesApi::class)
 class ApiCallExecutorTest {
 
     private fun googleError(code: Int, reason: String? = null): GoogleJsonResponseException {

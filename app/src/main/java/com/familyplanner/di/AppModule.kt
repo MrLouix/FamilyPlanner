@@ -1,8 +1,12 @@
 package com.familyplanner.di
 
+import android.content.Context
 import com.familyplanner.BuildConfig
+import com.familyplanner.data.cache.CacheDir
 import com.familyplanner.data.cache.LocalCacheManager
 import com.familyplanner.data.cache.MonthCache
+import com.familyplanner.data.session.AndroidDeviceConnectivity
+import com.familyplanner.data.session.DeviceConnectivity
 import com.familyplanner.data.session.OfflineSessionSource
 import com.familyplanner.data.google.ApiCallExecutor
 import com.familyplanner.data.google.TokenRefresher
@@ -18,8 +22,10 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
+import java.io.File
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -54,6 +60,11 @@ object AppModule {
     @Provides
     @WebClientId
     fun provideWebClientId(): String = BuildConfig.WEB_CLIENT_ID
+
+    /** Lu à la première utilisation du cache, hors du thread principal ([LocalCacheManager]). */
+    @Provides
+    @CacheDir
+    fun provideCacheDir(@ApplicationContext context: Context): File = File(context.filesDir, "cache")
 }
 
 @Module
@@ -76,4 +87,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindMonthCache(impl: LocalCacheManager): MonthCache
+
+    @Binds
+    abstract fun bindDeviceConnectivity(impl: AndroidDeviceConnectivity): DeviceConnectivity
 }

@@ -1,7 +1,6 @@
 package com.familyplanner.data.repository
 
 import android.accounts.Account
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.familyplanner.AppLog
@@ -28,24 +27,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
-
-const val SCOPE_CALENDAR = "https://www.googleapis.com/auth/calendar"
-
-/** Identité Google obtenue par Credential Manager. */
-data class GoogleIdentity(val email: String, val displayName: String)
-
-sealed class IdentityResult {
-    data class Success(val identity: GoogleIdentity) : IdentityResult()
-    /** Aucun compte déjà autorisé (connexion silencieuse) ou annulation par l'utilisateur. */
-    object NotSignedIn : IdentityResult()
-    data class Error(val message: String) : IdentityResult()
-}
-
-sealed class AuthorizeResult {
-    object Granted : AuthorizeResult()
-    data class NeedsConsent(val pendingIntent: PendingIntent) : AuthorizeResult()
-    data class Error(val message: String) : AuthorizeResult()
-}
 
 /**
  * Authentification (§7) : l'identité (Credential Manager) et l'autorisation d'accès à l'API

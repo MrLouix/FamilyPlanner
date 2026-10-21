@@ -49,7 +49,6 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
     override suspend fun renameCalendar(googleCalendarId: String, newName: String): ApiResult<Unit> =
         executor.execute("calendars.patch") {
             service.calendars().patch(googleCalendarId, GoogleCalendar().setSummary(newName)).execute()
-            Unit
         }
 
     override suspend fun deleteCalendar(googleCalendarId: String): ApiResult<Unit> =
@@ -273,7 +272,6 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
     override suspend fun retitleDay(event: AppEvent, newLabel: String): ApiResult<Unit> =
         executor.execute("events.patch") {
             service.events().patch(event.googleCalendarId, event.googleEventId, Event().setSummary(newLabel)).execute()
-            Unit
         }
 
     // -----------------------------------------------------------------------------------------
@@ -315,7 +313,6 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
             if (inserted is ApiResult.Err && inserted.error.kind == ErrorKind.CONFLICT) {
                 return executor.execute("holiday.patch") {
                     service.events().patch(collectiveCalId, schoolId, body.setStatus("confirmed")).execute()
-                    Unit
                 }
             }
             return inserted
@@ -323,7 +320,6 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
         return executor.execute("holiday.save") {
             if (id == null) service.events().insert(collectiveCalId, body).execute()
             else service.events().patch(collectiveCalId, id, body).execute()
-            Unit
         }
     }
 
@@ -352,7 +348,6 @@ class GoogleCalendarRepositoryImpl @Inject constructor(
                 .setRole(role.toGoogle())
             // Sur une règle existante, insert met à jour le rôle.
             service.acl().insert(googleCalendarId, rule).setSendNotifications(true).execute()
-            Unit
         }
 
     override suspend fun removeAcl(googleCalendarId: String, email: String): ApiResult<Unit> =
