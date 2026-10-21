@@ -25,8 +25,8 @@ class DesktopAppUiTest {
         val graph = testGraph(folder.root, FakeOAuthClient(isConfigured = false))
         setContent { DesktopApp(graph.viewModelFactory) }
 
-        waitUntil(5_000) { shows("Se connecter avec Google") }
+        waitUntil(timeoutMillis = 5_000) { shows("Se connecter avec Google") }
         onNodeWithText("Se connecter avec Google").performClick()
-        waitUntil(5_000) { shows("Client OAuth de bureau absent", substring = true) }
+        waitUntil(timeoutMillis = 5_000) { shows("Client OAuth de bureau absent", substring = true) }
     }
 }

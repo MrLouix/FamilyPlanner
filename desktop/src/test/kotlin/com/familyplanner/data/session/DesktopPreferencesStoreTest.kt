@@ -42,7 +42,7 @@ class DesktopPreferencesStoreTest {
     }
 
     @Test
-    fun `fichier absent ou illisible : valeurs par défaut`() = runTest {
+    fun `fichier absent ou illisible, valeurs par défaut`() = runTest {
         assertNull(PreferencesStore(file).configCalendarId())
         file.parentFile.mkdirs()
         file.writeText("pas du JSON")

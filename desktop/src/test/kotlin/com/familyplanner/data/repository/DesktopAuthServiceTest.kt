@@ -64,7 +64,7 @@ class DesktopAuthServiceTest {
     }
 
     @Test
-    fun `navigateur abandonné : connexion annulée après le délai`() = runBlocking {
+    fun `navigateur abandonné, connexion annulée après le délai`() = runBlocking {
         val oauth = FakeOAuthClient()
         oauth.browser = oauth::blockUntilCancelled
         val auth = AuthService(tokens, oauth, Dispatchers.IO, browserTimeoutMs = 200)
@@ -73,7 +73,7 @@ class DesktopAuthServiceTest {
     }
 
     @Test
-    fun `autorisation retirée chez Google : compte oublié`() = runTest {
+    fun `autorisation retirée chez Google, compte oublié`() = runTest {
         val oauth = FakeOAuthClient(stored = papa, token = null)
         val auth = AuthService(tokens, oauth, StandardTestDispatcher(testScheduler))
         auth.signIn(UiContext, silent = true)
@@ -103,7 +103,7 @@ class DesktopAuthServiceTest {
     }
 
     @Test
-    fun `déconnexion : jetons et compte oubliés`() = runTest {
+    fun `déconnexion, jetons et compte oubliés`() = runTest {
         val oauth = FakeOAuthClient(stored = papa)
         val auth = AuthService(tokens, oauth, StandardTestDispatcher(testScheduler))
         auth.signIn(UiContext, silent = true)

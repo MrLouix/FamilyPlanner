@@ -64,7 +64,7 @@ class DesktopAppGraphTest {
     }
 
     @Test
-    fun `démarrage sans réseau : dernière session connue, en lecture seule`() = runTest {
+    fun `démarrage sans réseau, dernière session connue, en lecture seule`() = runTest {
         val papa = AppUser("u1", "Papa", "papa@gmail.com")
         val config = AppConfig("config", ConfigMeta("Famille", "holidays", null, true), listOf(papa), emptyList(), emptyList())
         val session = Session(papa, true, mapOf("a" to CalendarRole.OWNER))
@@ -79,14 +79,14 @@ class DesktopAppGraphTest {
     }
 
     @Test
-    fun `démarrage sans compte mémorisé : écran de connexion`() = runTest {
+    fun `démarrage sans compte mémorisé, écran de connexion`() = runTest {
         val graph = testGraph(folder.root, FakeOAuthClient(stored = null))
         graph.session.start(UiContext)
         assertEquals(AuthState.Idle, graph.session.state.value)
     }
 
     @Test
-    fun `déconnexion : préférences et cache effacés`() = runTest {
+    fun `déconnexion, préférences et cache effacés`() = runTest {
         val graph = testGraph(folder.root, FakeOAuthClient(stored = GoogleIdentity("papa@gmail.com", "Papa")))
         graph.preferences.setConfigCalendarId("config")
         graph.session.signOut()
