@@ -1,0 +1,420 @@
+/**
+ * FamilyPlanner → Google Sheets : synchronisation en sens unique (agenda → feuille).
+ *
+ * Source de vérité : les agendas Google Calendar de l'application Android, exactement
+ * comme app/src/main/java/com/familyplanner/data/google/EventMapper.kt les lit :
+ *
+ *  - Agenda « config » : événements all-day du 2000-01-01 avec extendedProperties.private
+ *    { app: "familyplanner", entry: "META" | "USER_DEF" | "CALENDAR_DEF" | "EVENT_TYPE_DEF", ... }.
+ *  - Agendas des membres : une saisie par jour, all-day, avec
+ *    { app: "familyplanner", entry: "DAY", typeId, updatedBy } ; la note est la description.
+ *  - Agenda « Congés collectifs » : entrées ENTRY_HOLIDAY (kind=SCHOOL pour le scolaire).
+ *  - Jour fériés : agenda public Google (les « observances » sont écartées).
+ *
+ * La feuille est toujours écrasée par les agendas : aucun changement saisi dans la feuille
+ * n'est renvoyé vers Google Calendar. Chaque synchronisation reconstruit la plage.
+ *
+ * Installation : voir scripts/appsscript-sync-sheet/README.md.
+ */
+
+var APP = 'familyplanner';
+var K_APP = 'app';
+var K_ENTRY = 'entry';
+var ENTRY_META = 'META';
+var ENTRY_USER = 'USER_DEF';
+var ENTRY_CALENDAR = 'CALENDAR_DEF';
+var ENTRY_TYPE = 'EVENT_TYPE_DEF';
+var ENTRY_DAY = 'DAY';
+var ENTRY_HOLIDAY = 'HOLIDAY';
+var KIND_SCHOOL = 'SCHOOL';
+var CONFIG_CALENDAR_NAME = 'config';
+var CONFIG_ENTRY_DATE = '2000-01-01';
+var DEFAULT_COLOR = '#9E9E9E';
+
+var SETTINGS_SHEET = 'Paramètres';
+var SYNC_HEADER = {
+  family: 'Famille',
+  month: 'Mois (AAAA-MM)',
+  configCalendarId: 'Id agenda config',
+  publicHolidaysCalId: 'Id agenda jours fériés (facultatif)',
+  showNotes: 'Afficher les notes (oui/non)',
+  showCodes: 'Afficher les codes de type (oui/non)',
+  lastSync: 'Dernière synchro'
+};
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('FamilyPlanner')
+    .addItem('Synchroniser le mois', 'syncMonth')
+    .addItem('Réinitialiser les paramètres', 'resetSettings')
+    .addToUi();
+}
+
+/** Menue → synchro complète : paramètres, config, saisies, congés, fériés, légende. */
+function syncMonth() {
+  var settings = readSettings();
+  var config = loadConfig(settings.configCalendarId);
+  if (!config.meta) {
+    throw new Error('Agenda de configuration introuvable ou illisible : ' + settings.configCalendarId);
+  }
+  var range = monthRange(settings.month);
+  var events = loadDayEvents(config, range);
+  var holidays = loadHolidays(settings, config, range);
+  writeSheet(settings, config, range, events, holidays);
+  stampSync();
+  SpreadsheetApp.getUi().alert('Synchronisation terminée : ' + settings.month);
+}
+
+// ---------------------------------------------------------------------------------------
+// Paramètres
+// ---------------------------------------------------------------------------------------
+
+function readSettings() {
+  var ss = SpreadsheetApp.getActive();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET) || ss.insertSheet(SETTINGS_SHEET);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 7, 2).setValues([
+      [SYNC_HEADER.configCalendarId, detectConfigCalendarId() || ''],
+      [SYNC_HEADER.month, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM')],
+      [SYNC_HEADER.publicHolidaysCalId, ''],
+      [SYNC_HEADER.showNotes, 'oui'],
+      [SYNC_HEADER.showCodes, 'non'],
+      [SYNC_HEADER.family, ''],
+      [SYNC_HEADER.lastSync, '']
+    ]);
+    sheet.setColumnWidth(1, 260);
+  }
+  var values = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), 2).getValues();
+  var map = {};
+  values.forEach(function (row) { map[String(row[0])] = String(row[1]); });
+  var settings = {
+    configCalendarId: map[SYNC_HEADER.configCalendarId].trim(),
+    month: map[SYNC_HEADER.month].trim(),
+    publicHolidaysCalId: map[SYNC_HEADER.publicHolidaysCalId].trim(),
+    showNotes: map[SYNC_HEADER.showNotes].toLowerCase() !== 'non',
+    showCodes: map[SYNC_HEADER.showCodes].toLowerCase() === 'oui',
+    familyName: map[SYNC_HEADER.family] || ''
+  };
+  if (!settings.configCalendarId) {
+    throw new Error('Renseignez « Id agenda config » dans la feuille ' + SETTINGS_SHEET + '.');
+  }
+  if (!/^\d{4}-\d{2}$/.test(settings.month)) {
+    throw new Error('Le mois doit être au format AAAA-MM, par exemple 2025-08.');
+  }
+  return settings;
+}
+
+/** Devine l'agenda de config : « FamilyPlanner – <famille> – config » (ou l'ancien « … (config) »). */
+function detectConfigCalendarId() {
+  var calendars = Calendar.CalendarList.list({ showHidden: false }).items || [];
+  for (var i = 0; i < calendars.length; i++) {
+    var summary = calendars[i].summaryOverride || calendars[i].summary || '';
+    if (summary.indexOf('FamilyPlanner') === 0 && summary.indexOf(CONFIG_CALENDAR_NAME) >= 0) {
+      return calendars[i].id;
+    }
+  }
+  return '';
+}
+
+function resetSettings() {
+  var ss = SpreadsheetApp.getActive();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET);
+  if (sheet) { ss.deleteSheet(sheet); }
+  readSettings();
+}
+
+function stampSync() {
+  var ss = SpreadsheetApp.getActive();
+  var sheet = ss.getSheetByName(SETTINGS_SHEET);
+  var values = sheet.getRange(1, 1, sheet.getLastRow(), 2).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (values[i][0] === SYNC_HEADER.lastSync) {
+      sheet.getRange(i + 1, 2).setValue(new Date());
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Lecture des agendas
+// ---------------------------------------------------------------------------------------
+
+function monthRange(yyyyMM) {
+  var parts = yyyyMM.split('-');
+  var year = parseInt(parts[0], 10);
+  var month = parseInt(parts[1], 10);
+  var tz = Session.getScriptTimeZone();
+  return {
+    start: new Date(year, month - 1, 1, 0, 0, 0),
+    end: new Date(year, month, 1, 0, 0, 0),
+    year: year,
+    month: month,
+    tz: tz
+  };
+}
+
+/** Propriétés privées d'un événement, ou un objet vide. */
+function privateProps(event) {
+  return (event.extendedProperties && event.extendedProperties.private) || {};
+}
+
+function isAppEntry(event, entry) {
+  var props = privateProps(event);
+  return props[K_APP] === APP && props[K_ENTRY] === entry;
+}
+
+/** Liste les événements d'un agenda dans une période (sans annulés). */
+function listEvents(calendarId, start, end) {
+  var events = [];
+  var pageToken;
+  do {
+    var page = Calendar.Events.list(calendarId, {
+      timeMin: start.toISOString(),
+      timeMax: end.toISOString(),
+      singleEvents: true,
+      showDeleted: false,
+      maxResults: 2500,
+      pageToken: pageToken
+    });
+    (page.items || []).forEach(function (item) {
+      if (item.status !== 'cancelled') { events.push(item); }
+    });
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return events;
+}
+
+/** Config décodée, sur le modèle de EventMapper.parseConfig. */
+function loadConfig(configCalendarId) {
+  var cfgEvents = listEvents(configCalendarId, new Date(CONFIG_ENTRY_DATE), new Date(2000, 0, 3));
+  var meta = null;
+  var users = [];
+  var calendars = [];
+  var types = [];
+  cfgEvents.forEach(function (event) {
+    if (!privateProps(event)[K_APP]) { return; }
+    var p = privateProps(event);
+    if (p[K_ENTRY] === ENTRY_META && p['familyName'] && p['holidaysCalId']) {
+      meta = {
+        familyName: p['familyName'],
+        holidaysCalId: p['holidaysCalId'],
+        publicHolidaysCalId: p['publicHolidaysCalId'] || '',
+        schoolZone: p['schoolZone'] || ''
+      };
+    } else if (p[K_ENTRY] === ENTRY_USER && p['userId'] && p['displayName']) {
+      users.push({ userId: p['userId'], displayName: p['displayName'], email: (p['email'] || '').toLowerCase() });
+    } else if (p[K_ENTRY] === ENTRY_CALENDAR && p['googleCalendarId'] && p['name']) {
+      calendars.push({ googleCalendarId: p['googleCalendarId'], name: p['name'], color: isValidColor(p['color']) ? p['color'] : DEFAULT_COLOR });
+    } else if (p[K_ENTRY] === ENTRY_TYPE && p['typeId'] && p['label']) {
+      types.push({
+        typeId: p['typeId'],
+        label: p['label'],
+        color: isValidColor(p['color']) ? p['color'] : DEFAULT_COLOR,
+        active: p['active'] !== 'false',
+        code: p['code'] || '',
+        calendarId: p['calendarId'] || null
+      });
+    }
+  });
+  return { meta: meta, users: users, calendars: calendars, types: types };
+}
+
+function isValidColor(color) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(color || ''));
+}
+
+/** Saisies du mois : { 'yyyy-MM-dd': { userId|calendarId: { typeId, note } } } */
+function loadDayEvents(config, range) {
+  var byDate = {};
+  var targets = {};
+  config.users.forEach(function (u) { targets[u.email] = u; });
+  config.calendars.forEach(function (c) { targets[c.googleCalendarId] = c; });
+
+  var calendarIds = {};
+  config.calendars.forEach(function (c) { calendarIds[c.googleCalendarId] = true; });
+  Object.keys(calendarIds).forEach(function (id) {
+    listEvents(id, range.start, range.end).forEach(function (event) {
+      if (!isAppEntry(event, ENTRY_DAY)) { return; }
+      var date = allDayDate(event);
+      if (!date) { return; }
+      var props = privateProps(event);
+      byDate[date] = byDate[date] || {};
+      byDate[date][id] = {
+        typeId: props['typeId'] || '',
+        note: event.description || '',
+        updatedBy: props['updatedBy'] || ''
+      };
+    });
+  });
+  return byDate;
+}
+
+/** Date locale d'un événement all-day au format yyyy-MM-dd, sinon null. */
+function allDayDate(event) {
+  if (event.start && event.start.date) { return String(event.start.date); }
+  if (event.start && event.start.dateTime) {
+    return Utilities.formatDate(new Date(event.start.dateTime), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return null;
+}
+
+/** Congés collectifs + vacances scolaires + jour fériés du mois. */
+function loadHolidays(settings, config, range) {
+  var holidays = [];
+  if (config.meta && config.meta.holidaysCalId) {
+    listEvents(config.meta.holidaysCalId, range.start, range.end).forEach(function (event) {
+      if (!isAppEntry(event, ENTRY_HOLIDAY)) { return; }
+      holidays.push({
+        label: event.summary || 'Congé collectif',
+        start: allDayDate(event),
+        endInclusive: endInclusive(event),
+        school: privateProps(event)['kind'] === KIND_SCHOOL
+      });
+    });
+  }
+  var publicId = settings.publicHolidaysCalId || (config.meta && config.meta.publicHolidaysCalId);
+  if (publicId) {
+    listEvents(publicId, range.start, range.end).forEach(function (event) {
+      if (String(event.description || '').toLowerCase().indexOf('observance') >= 0) { return; }
+      var start = allDayDate(event);
+      if (start) { holidays.push({ label: event.summary || '', start: start, endInclusive: endInclusive(event), school: false }); }
+    });
+  }
+  return holidays;
+}
+
+/** Dernier jour couvert : la fin Google est exclusive pour un all-day. */
+function endInclusive(event) {
+  var start = allDayDate(event);
+  if (!start) { return null; }
+  if (event.end && event.end.date) {
+    return addDays(String(event.end.date), -1);
+  }
+  return start;
+}
+
+function addDays(yyyyMmDd, days) {
+  var date = new Date(yyyyMmDd + 'T00:00:00');
+  date.setDate(date.getDate() + days);
+  return Utilities.formatDate(date, 'UTC', 'yyyy-MM-dd');
+}
+
+// ---------------------------------------------------------------------------------------
+// Écriture de la feuille
+// ---------------------------------------------------------------------------------------
+
+function writeSheet(settings, config, range, events, holidays) {
+  var ss = SpreadsheetApp.getActive();
+  var sheetName = 'Mois ' + settings.month;
+  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  sheet.clear();
+  sheet.clearFormats();
+
+  var columns = config.calendars.map(function (c) { return c; });
+  var typeById = {};
+  config.types.forEach(function (t) { typeById[t.typeId] = t; });
+
+  var daysInMonth = new Date(range.year, range.month, 0).getDate();
+  var familyName = settings.familyName || (config.meta && config.meta.familyName) || '';
+
+  // En-têtes : jour, date, férié/congé, un colonne par agenda membre.
+  var header = ['Jour', 'Date', 'Spécial'];
+  columns.forEach(function (c) { header.push(c.name); });
+  ensureCapacity(sheet, 1, header.length, 1);
+  sheet.getRange(1, 1, 1, header.length).setValues([header])
+    .setFontWeight('bold').setBackground('#f3f3f3');
+
+  var monthNames = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  if (familyName) {
+    sheet.getRange(1, 1).setValue(familyName + ' – ' + monthNames[range.month - 1] + ' ' + range.year);
+  }
+
+  var rows = [];
+  for (var day = 1; day <= daysInMonth; day++) {
+    var dateStr = settings.month + '-' + ('0' + day).slice(-2);
+    var special = holidayLabelFor(holidays, dateStr);
+    var row = [
+      day,
+      dateStr,
+      special.label
+    ];
+    columns.forEach(function (c) {
+      var entry = events[dateStr] && events[dateStr][c.googleCalendarId];
+      row.push(cellText(entry, typeById, settings));
+    });
+    rows.push({ row: row, special: special });
+  }
+
+  ensureCapacity(sheet, 2, header.length, rows.length);
+  sheet.getRange(2, 1, rows.length, header.length).setValues(rows.map(function (r) { return r.row; }));
+
+  // Couleurs : type par cellule, fond grisé pour les week-ends et jours spéciaux.
+  rows.forEach(function (r, rowIndex) {
+    var date = new Date(r.row[1] + 'T00:00:00');
+    var weekend = date.getDay() === 0 || date.getDay() === 6;
+    columns.forEach(function (c, colIndex) {
+      var cell = sheet.getRange(rowIndex + 2, 4 + colIndex);
+      var entry = events[r.row[1]] && events[r.row[1]][c.googleCalendarId];
+      if (entry && typeById[entry.typeId]) {
+        cell.setBackground(typeById[entry.typeId].color).setFontColor('#ffffff');
+      } else if (weekend || r.special.label) {
+        cell.setBackground('#f0f0f0');
+      }
+    });
+    if (weekend || r.special.label) {
+      sheet.getRange(rowIndex + 2, 1, 1, 3).setBackground('#f0f0f0');
+    }
+  });
+
+  // Légende des types actifs.
+  var legendRow = rows.length + 3;
+  var activeTypes = config.types.filter(function (t) { return t.active; });
+  ensureCapacity(sheet, legendRow, 2, activeTypes.length + 1);
+  sheet.getRange(legendRow, 1, 1, 2).setValues([['Légende', '']]).setFontWeight('bold');
+  activeTypes.forEach(function (t, i) {
+    var label = settings.showCodes && t.code ? t.code + ' – ' + t.label : t.label;
+    sheet.getRange(legendRow + 1 + i, 1).setValue(label);
+    sheet.getRange(legendRow + 1 + i, 2).setBackground(t.color);
+  });
+
+  sheet.setColumnWidth(1, 120);
+  sheet.setColumnWidth(2, 90);
+  sheet.setColumnWidth(3, 180);
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(2);
+}
+
+/** Libellé « spécial » d'une date : jour férié, vacances scolaires ou congé collectif. */
+function holidayLabelFor(holidays, dateStr) {
+  var labels = [];
+  holidays.forEach(function (h) {
+    if (!h.start) { return; }
+    var end = h.endInclusive || h.start;
+    if (dateStr >= h.start && dateStr <= end) {
+      labels.push(h.school ? '🎖 ' + h.label : h.label);
+    }
+  });
+  return { label: labels.join(' · ') };
+}
+
+/** Texte d'une cellule saisie : libellé (ou code) du type, plus la note éventuelle. */
+function cellText(entry, typeById, settings) {
+  if (!entry) { return ''; }
+  var type = typeById[entry.typeId];
+  var label = type ? type.label : entry.typeId;
+  if (settings.showCodes && type && type.code) { label = type.code + ' – ' + type.label; }
+  if (settings.showNotes && entry.note) { label += '\n' + entry.note; }
+  return label;
+}
+
+/** Agrandit la feuille au besoin avant une écriture en bloc. */
+function ensureCapacity(sheet, row, numColumns, numRows) {
+  var neededRows = row + (numRows || 1) - 1;
+  if (sheet.getMaxRows() < neededRows) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), neededRows - sheet.getMaxRows());
+  }
+  if (sheet.getMaxColumns() < numColumns) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), numColumns - sheet.getMaxColumns());
+  }
+}
