@@ -28,7 +28,6 @@ var ENTRY_DAY = 'DAY';
 var ENTRY_HOLIDAY = 'HOLIDAY';
 var KIND_SCHOOL = 'SCHOOL';
 var CONFIG_CALENDAR_NAME = 'config';
-var CONFIG_ENTRY_DATE = '2000-01-01';
 var DEFAULT_COLOR = '#9E9E9E';
 
 var SETTINGS_SHEET = 'Paramètres';
@@ -57,7 +56,14 @@ function onOpen() {
  */
 function checkAccess() {
   var settings = readSettings();
-  var config = resolveConfig(settings);
+  var config;
+  try {
+    config = resolveConfig(settings);
+  } catch (e) {
+    SpreadsheetApp.getUi().alert(e.message + '\n\nTests de lecture de l\'agenda de config :\n' +
+      probeCalendar(settings.configCalendarId).join('\n'));
+    return;
+  }
   var email = Session.getEffectiveUser().getEmail();
   var lines = [
     'Compte du script : ' + (email || 'inconnu (exécution anonyme)'),
@@ -227,6 +233,28 @@ function resolveConfig(settings) {
     accountDiagnosis(settings.configCalendarId) + ' Détail : ' + failure);
 }
 
+/** Teste plusieurs formes de lecture d'un agenda, pour isoler celle que Google refuse. */
+function probeCalendar(id) {
+  var probes = [
+    ['calendars.get', function () { Calendar.Calendars.get(id); }],
+    ['events.list minimal', function () { Calendar.Events.list(id, { maxResults: 1 }); }],
+    ['events.list filtre appli', function () {
+      Calendar.Events.list(id, { maxResults: 1, privateExtendedProperty: K_APP + '=' + APP });
+    }],
+    ['events.list plage de dates', function () {
+      Calendar.Events.list(id, { maxResults: 1, timeMin: new Date(2000, 0, 1).toISOString(), timeMax: new Date().toISOString() });
+    }],
+    ['CalendarApp', function () {
+      var cal = CalendarApp.getCalendarById(id);
+      if (!cal) { throw new Error('null'); }
+      cal.getEvents(new Date(1999, 11, 31), new Date(2000, 0, 3));
+    }]
+  ];
+  return probes.map(function (p) {
+    try { p[1](); return '• ' + p[0] + ' : OK'; } catch (e) { return '• ' + p[0] + ' : ' + String(e.message).split('\n')[0]; }
+  });
+}
+
 /**
  * Ce que voit réellement le compte qui exécute le script. Piège fréquent : avec plusieurs
  * comptes Google connectés dans le navigateur, Apps Script s'exécute sous le compte par
@@ -324,33 +352,58 @@ function isAppEntry(event, entry) {
   return props[K_APP] === APP && props[K_ENTRY] === entry;
 }
 
-/** Liste les événements d'un agenda dans une période (sans annulés). */
-function listEvents(calendarId, start, end) {
-  var events = [];
-  var pageToken;
+/**
+ * Liste les événements d'un agenda (sans annulés), entre start et end s'ils sont donnés,
+ * limités aux entrées de l'appli si appOnly. Requête calquée sur l'appli
+ * (ConfigRepositoryImpl.loadConfig, listAppEvents) : aucun paramètre vide n'est envoyé.
+ * En cas d'échec, nouvel essai avec la requête minimale, filtrée ici.
+ */
+function listEvents(calendarId, start, end, appOnly) {
+  var options = { maxResults: 2500 };
+  if (appOnly) { options.privateExtendedProperty = K_APP + '=' + APP; }
+  if (start) { options.timeMin = start.toISOString(); }
+  if (end) { options.timeMax = end.toISOString(); }
+  var items;
   try {
-    do {
-      var page = Calendar.Events.list(calendarId, {
-        timeMin: start.toISOString(),
-        timeMax: end.toISOString(),
-        singleEvents: true,
-        showDeleted: false,
-        maxResults: 2500,
-        pageToken: pageToken
+    items = listAllPages(calendarId, options);
+  } catch (first) {
+    try {
+      items = listAllPages(calendarId, { maxResults: 2500 }).filter(function (item) {
+        return (!appOnly || privateProps(item)[K_APP] === APP) && overlaps(item, start, end);
       });
-      (page.items || []).forEach(function (item) {
-        if (item.status !== 'cancelled') { events.push(item); }
-      });
-      pageToken = page.nextPageToken;
-    } while (pageToken);
-  } catch (error) {
-    throw new Error(
-      "Impossible de lire l'agenda « " + calendarId + " ». " +
-      "Le compte Google du script doit avoir accès à tous les agendas de la famille " +
-      "(config, membres, congés) — vérifiez les partages Google. Détail : " + error.message
-    );
+    } catch (error) {
+      throw new Error(
+        "Impossible de lire l'agenda « " + calendarId + " ». " +
+        "Le compte Google du script doit avoir accès à tous les agendas de la famille " +
+        "(config, membres, congés) — vérifiez les partages Google. Détail : " + first.message
+      );
+    }
   }
-  return events;
+  return items.filter(function (item) { return item.status !== 'cancelled'; });
+}
+
+function listAllPages(calendarId, options) {
+  var items = [];
+  var pageToken = null;
+  do {
+    var query = {};
+    Object.keys(options).forEach(function (k) { query[k] = options[k]; });
+    if (pageToken) { query.pageToken = pageToken; }
+    var page = Calendar.Events.list(calendarId, query);
+    items = items.concat(page.items || []);
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return items;
+}
+
+/** L'événement chevauche-t-il [start, end[ ? Bornes absentes = pas de limite. */
+function overlaps(event, start, end) {
+  var from = event.start && (event.start.dateTime || event.start.date);
+  var to = event.end && (event.end.dateTime || event.end.date) || from;
+  if (!from) { return false; }
+  if (end && new Date(from) >= end) { return false; }
+  if (start && new Date(to) <= start) { return false; }
+  return true;
 }
 
 /**
@@ -358,9 +411,9 @@ function listEvents(calendarId, start, end) {
  * (PlanningStore.loadMonth), on l'ignore et on le signale. Google répond « Not Found »
  * aussi bien pour un agenda supprimé que pour un agenda non partagé avec le compte.
  */
-function listEventsOrWarn(calendarId, label, start, end, warnings) {
+function listEventsOrWarn(calendarId, label, start, end, warnings, appOnly) {
   try {
-    return listEvents(calendarId, start, end);
+    return listEvents(calendarId, start, end, appOnly);
   } catch (error) {
     var detail = String(error.message).split('Détail : ')[1] || error.message;
     warnings.push('• ' + label + ' — ' + calendarId + ' (' + String(detail).split('\n')[0] + ')');
@@ -370,7 +423,7 @@ function listEventsOrWarn(calendarId, label, start, end, warnings) {
 
 /** Config décodée, sur le modèle de EventMapper.parseConfig. */
 function loadConfig(configCalendarId) {
-  var cfgEvents = listEvents(configCalendarId, new Date(CONFIG_ENTRY_DATE), new Date(2000, 0, 3));
+  var cfgEvents = listEvents(configCalendarId, null, null, true);
   var meta = null;
   var users = [];
   var calendars = [];
@@ -418,7 +471,7 @@ function loadDayEvents(config, range, warnings) {
     var id = c.googleCalendarId;
     if (seen[id]) { c.unreadable = seen[id].unreadable; return; }
     seen[id] = c;
-    var items = listEventsOrWarn(id, c.name, range.start, range.end, warnings);
+    var items = listEventsOrWarn(id, c.name, range.start, range.end, warnings, true);
     if (!items) { c.unreadable = true; return; }
     items.forEach(function (event) {
       if (!isAppEntry(event, ENTRY_DAY)) { return; }
@@ -449,7 +502,7 @@ function allDayDate(event) {
 function loadHolidays(settings, config, range, warnings) {
   var holidays = [];
   if (config.meta && config.meta.holidaysCalId) {
-    (listEventsOrWarn(config.meta.holidaysCalId, 'Congés collectifs', range.start, range.end, warnings) || []).forEach(function (event) {
+    (listEventsOrWarn(config.meta.holidaysCalId, 'Congés collectifs', range.start, range.end, warnings, true) || []).forEach(function (event) {
       if (!isAppEntry(event, ENTRY_HOLIDAY)) { return; }
       holidays.push({
         label: event.summary || 'Congé collectif',
