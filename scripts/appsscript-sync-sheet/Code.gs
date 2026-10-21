@@ -57,10 +57,7 @@ function onOpen() {
  */
 function checkAccess() {
   var settings = readSettings();
-  var config = loadConfig(settings.configCalendarId);
-  if (!config.meta) {
-    throw new Error('Agenda de configuration introuvable ou illisible : ' + settings.configCalendarId);
-  }
+  var config = resolveConfig(settings);
   var email = Session.getActiveUser().getEmail();
   var lines = [
     'Compte du script : ' + (email || 'inconnu (exécution anonyme)'),
@@ -107,10 +104,7 @@ function checkAccess() {
 /** Menue → synchro complète : paramètres, config, saisies, congés, fériés, légende. */
 function syncMonth() {
   var settings = readSettings();
-  var config = loadConfig(settings.configCalendarId);
-  if (!config.meta) {
-    throw new Error('Agenda de configuration introuvable ou illisible : ' + settings.configCalendarId);
-  }
+  var config = resolveConfig(settings);
   var range = monthRange(settings.month);
   var warnings = [];
   var events = loadDayEvents(config, range, warnings);
@@ -191,6 +185,69 @@ function detectConfigCalendarId() {
     }
   }
   return '';
+}
+
+/**
+ * Config de la famille. L'Id enregistré dans « Paramètres » peut être périmé (famille
+ * changée, agenda supprimé ou plus partagé) : on se rabat alors sur les agendas de config
+ * visibles par le compte, comme ConfigRepositoryImpl.discoverFamilies, et on corrige la cellule.
+ */
+function resolveConfig(settings) {
+  var failure = '';
+  try {
+    var config = loadConfig(settings.configCalendarId);
+    if (config.meta) { return config; }
+    failure = "l'agenda ne contient pas de configuration FamilyPlanner";
+  } catch (e) {
+    failure = e.message;
+  }
+  var found = configCandidates()
+    .filter(function (c) { return c.id !== settings.configCalendarId; })
+    .map(function (c) {
+      try { return { id: c.id, config: loadConfig(c.id) }; } catch (e) { return null; }
+    })
+    .filter(function (c) { return c && c.config.meta; });
+  if (settings.familyName) {
+    var sameFamily = found.filter(function (c) { return c.config.meta.familyName === settings.familyName; });
+    if (sameFamily.length) { found = sameFamily; }
+  }
+  if (found.length === 1) {
+    setSetting(SYNC_HEADER.configCalendarId, found[0].id);
+    settings.configCalendarId = found[0].id;
+    return found[0].config;
+  }
+  if (found.length > 1) {
+    throw new Error(
+      "L'agenda de config « " + settings.configCalendarId + " » est illisible et plusieurs familles " +
+      'sont accessibles : ' + found.map(function (c) { return c.config.meta.familyName + ' → ' + c.id; }).join(' ; ') +
+      ". Recopiez l'Id voulu dans « Id agenda config » (onglet Paramètres).");
+  }
+  throw new Error(
+    "Agenda de configuration introuvable ou illisible : « " + settings.configCalendarId + ' », ' +
+    "et aucun autre agenda de config FamilyPlanner n'est accessible à ce compte. " +
+    "Vérifiez que l'agenda « FamilyPlanner – <famille> – config » est partagé avec le compte du script. " +
+    'Détail : ' + failure);
+}
+
+/** Agendas de config visibles par le compte (marqueur de description, sinon nom). */
+function configCandidates() {
+  var items = Calendar.CalendarList.list({ showHidden: true, maxResults: 250 }).items || [];
+  return items.filter(function (item) {
+    var summary = item.summaryOverride || item.summary || '';
+    return String(item.description || '').indexOf('familyplanner:config:v1') >= 0 ||
+      (summary.indexOf('FamilyPlanner') === 0 && summary.indexOf(CONFIG_CALENDAR_NAME) >= 0);
+  });
+}
+
+function setSetting(header, value) {
+  var sheet = SpreadsheetApp.getActive().getSheetByName(SETTINGS_SHEET);
+  var values = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (values[i][0] === header) {
+      sheet.getRange(i + 1, 2).setValue(value);
+      return;
+    }
+  }
 }
 
 function resetSettings() {
