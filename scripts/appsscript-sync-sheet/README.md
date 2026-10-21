@@ -46,6 +46,11 @@ ne voit que les agendas partagés avec le compte Google connecté.
 
 - La synchronisation est **à la demande** (menu), pas continue. Une saisie faite
   dans l'appli n'apparaît qu'après un nouveau « Synchroniser le mois ».
+- Un agenda de membre, de congés ou de jours fériés **illisible** (supprimé, ou non
+  partagé avec le compte du script : Google répond « Not Found » dans les deux cas) est
+  ignoré : sa colonne porte la mention « (inaccessible) » et il est listé à la fin de la
+  synchro. Menu **FamilyPlanner → Vérifier les accès** pour le diagnostic. Seul l'agenda
+  de config reste indispensable.
 - La feuille mensuelle est **écrasée** à chaque synchronisation : n'y stockez rien.
 - Les quotas Apps Script (6 min/exécution, volumes d'appels) sont largement
   suffisants pour un mois et quelques agendas.

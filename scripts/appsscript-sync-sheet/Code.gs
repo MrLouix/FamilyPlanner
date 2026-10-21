@@ -112,11 +112,17 @@ function syncMonth() {
     throw new Error('Agenda de configuration introuvable ou illisible : ' + settings.configCalendarId);
   }
   var range = monthRange(settings.month);
-  var events = loadDayEvents(config, range);
-  var holidays = loadHolidays(settings, config, range);
+  var warnings = [];
+  var events = loadDayEvents(config, range, warnings);
+  var holidays = loadHolidays(settings, config, range, warnings);
   writeSheet(settings, config, range, events, holidays);
   stampSync();
-  SpreadsheetApp.getUi().alert('Synchronisation terminée : ' + settings.month);
+  var message = 'Synchronisation terminée : ' + settings.month;
+  if (warnings.length) {
+    message += '\n\nAgendas ignorés (supprimés ou non partagés avec ce compte) :\n' +
+      warnings.join('\n') + '\n\nMenu FamilyPlanner → « Vérifier les accès » pour le détail.';
+  }
+  SpreadsheetApp.getUi().alert(message);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -263,6 +269,21 @@ function listEvents(calendarId, start, end) {
   return events;
 }
 
+/**
+ * Comme listEvents, mais un agenda illisible n'interrompt pas la synchro : comme l'appli
+ * (PlanningStore.loadMonth), on l'ignore et on le signale. Google répond « Not Found »
+ * aussi bien pour un agenda supprimé que pour un agenda non partagé avec le compte.
+ */
+function listEventsOrWarn(calendarId, label, start, end, warnings) {
+  try {
+    return listEvents(calendarId, start, end);
+  } catch (error) {
+    var detail = String(error.message).split('Détail : ')[1] || error.message;
+    warnings.push('• ' + label + ' — ' + calendarId + ' (' + String(detail).split('\n')[0] + ')');
+    return null;
+  }
+}
+
 /** Config décodée, sur le modèle de EventMapper.parseConfig. */
 function loadConfig(configCalendarId) {
   var cfgEvents = listEvents(configCalendarId, new Date(CONFIG_ENTRY_DATE), new Date(2000, 0, 3));
@@ -302,17 +323,20 @@ function isValidColor(color) {
   return /^#[0-9a-fA-F]{6}$/.test(String(color || ''));
 }
 
-/** Saisies du mois : { 'yyyy-MM-dd': { userId|calendarId: { typeId, note } } } */
-function loadDayEvents(config, range) {
+/**
+ * Saisies du mois : { 'yyyy-MM-dd': { calendarId: { typeId, note } } }. Les agendas
+ * illisibles sont marqués c.unreadable et listés dans warnings.
+ */
+function loadDayEvents(config, range, warnings) {
   var byDate = {};
-  var targets = {};
-  config.users.forEach(function (u) { targets[u.email] = u; });
-  config.calendars.forEach(function (c) { targets[c.googleCalendarId] = c; });
-
-  var calendarIds = {};
-  config.calendars.forEach(function (c) { calendarIds[c.googleCalendarId] = true; });
-  Object.keys(calendarIds).forEach(function (id) {
-    listEvents(id, range.start, range.end).forEach(function (event) {
+  var seen = {};
+  config.calendars.forEach(function (c) {
+    var id = c.googleCalendarId;
+    if (seen[id]) { c.unreadable = seen[id].unreadable; return; }
+    seen[id] = c;
+    var items = listEventsOrWarn(id, c.name, range.start, range.end, warnings);
+    if (!items) { c.unreadable = true; return; }
+    items.forEach(function (event) {
       if (!isAppEntry(event, ENTRY_DAY)) { return; }
       var date = allDayDate(event);
       if (!date) { return; }
@@ -338,10 +362,10 @@ function allDayDate(event) {
 }
 
 /** Congés collectifs + vacances scolaires + jour fériés du mois. */
-function loadHolidays(settings, config, range) {
+function loadHolidays(settings, config, range, warnings) {
   var holidays = [];
   if (config.meta && config.meta.holidaysCalId) {
-    listEvents(config.meta.holidaysCalId, range.start, range.end).forEach(function (event) {
+    (listEventsOrWarn(config.meta.holidaysCalId, 'Congés collectifs', range.start, range.end, warnings) || []).forEach(function (event) {
       if (!isAppEntry(event, ENTRY_HOLIDAY)) { return; }
       holidays.push({
         label: event.summary || 'Congé collectif',
@@ -353,7 +377,7 @@ function loadHolidays(settings, config, range) {
   }
   var publicId = settings.publicHolidaysCalId || (config.meta && config.meta.publicHolidaysCalId);
   if (publicId) {
-    listEvents(publicId, range.start, range.end).forEach(function (event) {
+    (listEventsOrWarn(publicId, 'Jours fériés', range.start, range.end, warnings) || []).forEach(function (event) {
       if (String(event.description || '').toLowerCase().indexOf('observance') >= 0) { return; }
       var start = allDayDate(event);
       if (start) { holidays.push({ label: event.summary || '', start: start, endInclusive: endInclusive(event), school: false }); }
@@ -398,7 +422,7 @@ function writeSheet(settings, config, range, events, holidays) {
 
   // En-têtes : jour, date, férié/congé, un colonne par agenda membre.
   var header = ['Jour', 'Date', 'Spécial'];
-  columns.forEach(function (c) { header.push(c.name); });
+  columns.forEach(function (c) { header.push(c.unreadable ? c.name + ' (inaccessible)' : c.name); });
   ensureCapacity(sheet, 1, header.length, 1);
   sheet.getRange(1, 1, 1, header.length).setValues([header])
     .setFontWeight('bold').setBackground('#f3f3f3');
