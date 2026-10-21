@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -35,9 +35,9 @@ class SchoolHolidaysSource @Inject constructor() {
     /** Périodes de la zone se terminant après [from]. */
     suspend fun fetch(zone: String, from: LocalDate): ApiResult<List<Holiday>> = withContext(Dispatchers.IO) {
         val where = "zones=\"Zone $zone\" and end_date>=\"$from\""
-        val url = URL(
+        val url = URI(
             "$BASE?where=${URLEncoder.encode(where, "UTF-8")}&order_by=start_date&limit=100"
-        )
+        ).toURL()
         try {
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
