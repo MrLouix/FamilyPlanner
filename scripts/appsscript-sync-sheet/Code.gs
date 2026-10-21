@@ -58,7 +58,7 @@ function onOpen() {
 function checkAccess() {
   var settings = readSettings();
   var config = resolveConfig(settings);
-  var email = Session.getActiveUser().getEmail();
+  var email = Session.getEffectiveUser().getEmail();
   var lines = [
     'Compte du script : ' + (email || 'inconnu (exécution anonyme)'),
     'Membres déclarés : ' + (config.users.map(function (u) { return u.displayName + ' <' + u.email + '>'; }).join(', ') || '(aucun)'),
@@ -223,10 +223,37 @@ function resolveConfig(settings) {
       ". Recopiez l'Id voulu dans « Id agenda config » (onglet Paramètres).");
   }
   throw new Error(
-    "Agenda de configuration introuvable ou illisible : « " + settings.configCalendarId + ' », ' +
-    "et aucun autre agenda de config FamilyPlanner n'est accessible à ce compte. " +
-    "Vérifiez que l'agenda « FamilyPlanner – <famille> – config » est partagé avec le compte du script. " +
-    'Détail : ' + failure);
+    "Agenda de configuration introuvable ou illisible : « " + settings.configCalendarId + ' ». ' +
+    accountDiagnosis(settings.configCalendarId) + ' Détail : ' + failure);
+}
+
+/**
+ * Ce que voit réellement le compte qui exécute le script. Piège fréquent : avec plusieurs
+ * comptes Google connectés dans le navigateur, Apps Script s'exécute sous le compte par
+ * défaut (le premier connecté), pas forcément celui qui a ouvert le Sheet.
+ */
+function accountDiagnosis(calendarId) {
+  var effective = '';
+  var active = '';
+  try { effective = Session.getEffectiveUser().getEmail(); } catch (e) { /* scope absent */ }
+  try { active = Session.getActiveUser().getEmail(); } catch (e) { /* scope absent */ }
+  var parts = ['Le script s\'exécute sous le compte « ' + (effective || 'inconnu') + ' »' +
+    (active && active !== effective ? ' (Sheet ouvert par « ' + active + ' »)' : '') + '.'];
+  var items = [];
+  try {
+    items = Calendar.CalendarList.list({ showHidden: true, maxResults: 250 }).items || [];
+  } catch (e) {
+    parts.push('Liste des agendas illisible : ' + String(e.message).split('\n')[0] + '.');
+  }
+  var mine = items.filter(function (item) { return item.id === calendarId; })[0];
+  parts.push(mine
+    ? 'Cet agenda est dans sa liste (« ' + (mine.summaryOverride || mine.summary) + ' », rôle ' + mine.accessRole + ').'
+    : "Cet agenda n'est PAS dans sa liste : il est supprimé, ou partagé avec un autre compte.");
+  var configs = configCandidates().map(function (c) { return '« ' + (c.summaryOverride || c.summary) + ' » → ' + c.id; });
+  parts.push('Agendas de config visibles par ce compte : ' + (configs.join(' ; ') || 'aucun') + '.');
+  parts.push('Si ce n\'est pas le bon compte : ouvrez le Sheet dans une fenêtre de navigation privée ' +
+    'connectée uniquement à ce compte, puis relancez (et réautorisez) le script.');
+  return parts.join(' ');
 }
 
 /** Agendas de config visibles par le compte (marqueur de description, sinon nom). */

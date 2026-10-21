@@ -54,3 +54,12 @@ ne voit que les agendas partagés avec le compte Google connecté.
 - La feuille mensuelle est **écrasée** à chaque synchronisation : n'y stockez rien.
 - Les quotas Apps Script (6 min/exécution, volumes d'appels) sont largement
   suffisants pour un mois et quelques agendas.
+
+## Dépannage : « Not Found » sur un agenda que vous voyez
+
+Google répond « Not Found » quand **le compte qui exécute le script** n'a pas accès à
+l'agenda. Avec plusieurs comptes Google connectés dans le navigateur, Apps Script
+s'exécute sous le compte **par défaut** (le premier connecté), même si le Sheet est
+ouvert depuis un autre compte. Le message d'erreur indique ce compte et les agendas
+de config qu'il voit. Solution : ouvrez le Sheet dans une fenêtre de navigation
+privée connectée uniquement au bon compte, puis relancez (et réautorisez) le script.
