@@ -46,8 +46,62 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('FamilyPlanner')
     .addItem('Synchroniser le mois', 'syncMonth')
+    .addItem('Vérifier les accès', 'checkAccess')
     .addItem('Réinitialiser les paramètres', 'resetSettings')
     .addToUi();
+}
+
+/**
+ * Diagnostic : pour chaque agenda de la config, ce que le compte du script voit
+ * réellement (liste, lecture directe), plus l'e-mail du compte et le partage Acl.
+ */
+function checkAccess() {
+  var settings = readSettings();
+  var config = loadConfig(settings.configCalendarId);
+  if (!config.meta) {
+    throw new Error('Agenda de configuration introuvable ou illisible : ' + settings.configCalendarId);
+  }
+  var email = Session.getActiveUser().getEmail();
+  var lines = [
+    'Compte du script : ' + (email || 'inconnu (exécution anonyme)'),
+    'Membres déclarés : ' + (config.users.map(function (u) { return u.displayName + ' <' + u.email + '>'; }).join(', ') || '(aucun)'),
+    '',
+    'Agendas de la famille :'
+  ];
+  var ids = [settings.configCalendarId, config.meta.holidaysCalId]
+    .concat(config.calendars.map(function (c) { return c.googleCalendarId; }))
+    .filter(function (id, i, arr) { return id && arr.indexOf(id) === i; });
+  var listed = {};
+  (Calendar.CalendarList.list({ showHidden: true, maxResults: 250 }).items || []).forEach(function (item) {
+    listed[item.id] = item;
+  });
+  ids.forEach(function (id) {
+    var name = (config.calendars.filter(function (c) { return c.googleCalendarId === id; })[0] || {}).name ||
+      (id === config.meta.holidaysCalId ? 'Congés collectifs' : 'config');
+    var inList = listed[id] ? (listed[id].hidden ? 'dans la liste (masqué)' : 'dans la liste (affiché)') : 'PAS dans la liste du compte';
+    var readable;
+    try {
+      Calendar.Events.list(id, { maxResults: 1, timeMin: new Date().toISOString() });
+      readable = 'lisible';
+    } catch (e) {
+      readable = 'ERREUR : ' + e.message.split('\n')[0];
+    }
+    var acl = '';
+    try {
+      var rules = Calendar.Acl.list(id).items || [];
+      var mine = rules.filter(function (r) {
+        return r.scope && r.scope.value && String(r.scope.value).toLowerCase() === String(email).toLowerCase();
+      });
+      acl = mine.length ? 'partage trouvé : ' + mine[0].role : 'aucun partage pour ce compte';
+    } catch (e) {
+      acl = 'Acl illisible : ' + e.message.split('\n')[0];
+    }
+    lines.push('• ' + name + ' — ' + id + '\n    ' + inList + ' · ' + readable + ' · ' + acl);
+  });
+  if (config.users.length && email && !config.users.some(function (u) { return u.email === email.toLowerCase(); })) {
+    lines.push('', "Attention : le compte du script n'est pas dans les membres déclarés de la famille.");
+  }
+  SpreadsheetApp.getUi().alert(lines.join('\n'));
 }
 
 /** Menue → synchro complète : paramètres, config, saisies, congés, fériés, légende. */
