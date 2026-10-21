@@ -96,7 +96,13 @@ function readSettings() {
     familyName: map[SYNC_HEADER.family] || ''
   };
   if (!settings.configCalendarId) {
-    throw new Error('Renseignez « Id agenda config » dans la feuille ' + SETTINGS_SHEET + '.');
+    throw new Error(
+      "Impossible de trouver l'agenda de config automatiquement. " +
+      "Ouvrez Google Agenda → Paramètres de l'agenda « FamilyPlanner – <famille> – config » " +
+      "→ « Intégrer l'agenda » et copiez l'ID (il finit par @group.calendar.google.com) " +
+      "dans la cellule « Id agenda config ». Attention : cet agenda est masqué " +
+      "(il apparaît décoché dans la liste des agendas) et le compte Google du script " +
+      "doit y avoir accès.");
   }
   if (!/^\d{4}-\d{2}$/.test(settings.month)) {
     throw new Error('Le mois doit être au format AAAA-MM, par exemple 2025-08.');
@@ -104,13 +110,24 @@ function readSettings() {
   return settings;
 }
 
-/** Devine l'agenda de config : « FamilyPlanner – <famille> – config » (ou l'ancien « … (config) »). */
+/**
+ * Devine l'agenda de config. C'est un agenda séparé, masqué pour les membres
+ * (ConfigRepositoryImpl.subscribe(hidden = true)) et portant le marqueur
+ * « familyplanner:config:v1 » dans sa description : on liste donc aussi les agendas masqués.
+ */
 function detectConfigCalendarId() {
-  var calendars = Calendar.CalendarList.list({ showHidden: false }).items || [];
-  for (var i = 0; i < calendars.length; i++) {
-    var summary = calendars[i].summaryOverride || calendars[i].summary || '';
+  var items = Calendar.CalendarList.list({ showHidden: true, maxResults: 250 }).items || [];
+  for (var i = 0; i < items.length; i++) {
+    var description = String(items[i].description || '');
+    if (description.indexOf('familyplanner:config:v1') >= 0) {
+      return items[i].id;
+    }
+  }
+  // Repli sur le nom, au cas où la description aurait été perdue.
+  for (var i = 0; i < items.length; i++) {
+    var summary = items[i].summaryOverride || items[i].summary || '';
     if (summary.indexOf('FamilyPlanner') === 0 && summary.indexOf(CONFIG_CALENDAR_NAME) >= 0) {
-      return calendars[i].id;
+      return items[i].id;
     }
   }
   return '';
@@ -167,20 +184,28 @@ function isAppEntry(event, entry) {
 function listEvents(calendarId, start, end) {
   var events = [];
   var pageToken;
-  do {
-    var page = Calendar.Events.list(calendarId, {
-      timeMin: start.toISOString(),
-      timeMax: end.toISOString(),
-      singleEvents: true,
-      showDeleted: false,
-      maxResults: 2500,
-      pageToken: pageToken
-    });
-    (page.items || []).forEach(function (item) {
-      if (item.status !== 'cancelled') { events.push(item); }
-    });
-    pageToken = page.nextPageToken;
-  } while (pageToken);
+  try {
+    do {
+      var page = Calendar.Events.list(calendarId, {
+        timeMin: start.toISOString(),
+        timeMax: end.toISOString(),
+        singleEvents: true,
+        showDeleted: false,
+        maxResults: 2500,
+        pageToken: pageToken
+      });
+      (page.items || []).forEach(function (item) {
+        if (item.status !== 'cancelled') { events.push(item); }
+      });
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+  } catch (error) {
+    throw new Error(
+      "Impossible de lire l'agenda « " + calendarId + " ». " +
+      "Le compte Google du script doit avoir accès à tous les agendas de la famille " +
+      "(config, membres, congés) — vérifiez les partages Google. Détail : " + error.message
+    );
+  }
   return events;
 }
 
