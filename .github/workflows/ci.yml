@@ -35,6 +35,7 @@ jobs:
         with:
           name: android-test-reports
           path: app/build/reports/tests/
+          retention-days: 7
 
   desktop:
     name: Bureau (tests)
@@ -55,6 +56,7 @@ jobs:
         with:
           name: desktop-test-reports
           path: desktop/build/reports/tests/
+          retention-days: 7
 
   windows:
     name: Installateur Windows
@@ -85,3 +87,6 @@ jobs:
             desktop/build/compose/binaries/main/exe/*.exe
             desktop/build/compose/binaries/main/msi/*.msi
             FamilyPlanner-windows-portable.zip
+          # ~300 Mo par exécution : au-delà de quelques jours, le quota de stockage Actions
+          # (0,5 Go) est dépassé. Relancer le workflow pour obtenir un installateur récent.
+          retention-days: 3
