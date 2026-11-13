@@ -3,7 +3,10 @@
 name: CI
 
 on:
+  # Limité à main : les branches de PR sont déjà vérifiées par pull_request, un push « nu »
+  # lancerait tout en double.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -80,7 +83,10 @@ jobs:
       - name: Archive portable
         shell: pwsh
         run: Compress-Archive -Path desktop/build/compose/binaries/main/app/FamilyPlanner -DestinationPath FamilyPlanner-windows-portable.zip
+      # Les PR vérifient seulement que l'installateur se construit ; il n'est conservé que pour
+      # main et les lancements manuels (~300 Mo par exécution).
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: FamilyPlanner-windows
           path: |
