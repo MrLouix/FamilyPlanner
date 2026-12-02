@@ -20,7 +20,7 @@ les membres peuvent aussi consulter dans Google Agenda.
 - **Google Calendar est la seule source de vérité.** Le cache local sert uniquement à l'affichage
   hors ligne (lecture seule).
 - **Les droits sont les partages Google** : l'application ne peut pas accorder plus que Google.
-- Distribution en **APK** pour la famille (pas de Play Store).
+- Distribution en **APK** pour la famille, et sur le **Play Store** (voir [Publier sur le Play Store](#publier-sur-le-play-store)).
 
 ## Stack
 
@@ -114,8 +114,10 @@ Il faut un client Android **par clé** :
 
 - **debug** : la clé est propre à chaque poste. Développer sur un autre PC impose un client
   supplémentaire avec son SHA-1.
-- **release** : la clé des APK distribués. La signature release n'étant pas encore configurée, seul
-  le client debug est nécessaire pour l'instant.
+- **release / Play Store** : avec Play App Signing, Google re-signe l'application avec **sa propre
+  clé**. Il faut un client Android avec le SHA-1 de **Play Console > Intégrité de l'application >
+  Signature d'application** (c'est lui que les utilisateurs du Store verront), et éventuellement un
+  autre avec le SHA-1 de la clé d'envoi pour tester un AAB signé en local.
 
 ### 4. Client OAuth « Application Web »
 
@@ -160,7 +162,8 @@ Sans `WEB_CLIENT_ID`, le build réussit avec un avertissement, mais la connexion
 ./gradlew testDebugUnitTest    # tests unitaires
 ```
 
-La signature release n'est pas encore configurée.
+La release est signée avec la clé d'envoi si `keystore.properties` existe (voir
+[Publier sur le Play Store](#publier-sur-le-play-store)) ; sinon elle reste non signée.
 
 ### Baseline Profile (performances au démarrage)
 
@@ -305,3 +308,35 @@ docs/
 ## Licence
 
 MIT. Voir [LICENSE](LICENSE).
+
+## Publier sur le Play Store
+
+La fiche (textes, icône, captures) vit dans [fastlane/metadata/android/](fastlane/metadata/android/),
+au format fastlane, sans installer fastlane. `bash tools/check_fastlane.sh` vérifie les limites de
+la Play Console (lancé aussi par la CI). Politique de confidentialité : [PRIVACY.md](PRIVACY.md)
+([en](PRIVACY.en.md)).
+
+### Clé d'envoi (une seule fois, sur votre machine)
+
+```bash
+keytool -genkeypair -v -keystore ~/cles/familyplanner-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+cp keystore.properties.example keystore.properties   # puis renseigner les valeurs
+```
+
+`keystore.properties` et le `.jks` sont ignorés par git : la clé ne quitte jamais votre machine
+(aucun secret de signature dans GitHub). **Sauvegardez le `.jks` et ses mots de passe hors du PC.**
+
+### Publier une version
+
+1. Augmenter `versionCode` et `versionName` dans `app/build.gradle.kts`.
+2. Écrire `fastlane/metadata/android/{fr-FR,en-US}/changelogs/<versionCode>.txt` (500 caractères au plus).
+3. Fusionner, puis taguer et pousser : `git tag vX.Y.Z && git push origin vX.Y.Z`
+   (le tag doit valoir `v` + `versionName`).
+4. La CI ([release.yml](.github/workflows/release.yml)) lance lint, tests, AAB non signé, contrôle de la
+   fiche et de la cohérence tag / version / changelogs, puis crée une **Release en brouillon**.
+5. Une fois la CI verte, sur votre machine, sur le tag : `tools/release.sh vX.Y.Z` fabrique l'AAB
+   signé et le joint à la Release.
+6. Envoyer l'AAB dans la Play Console. **Le tout premier AAB s'envoie toujours à la main.**
+
+Aucun APK signé n'est joint à la Release : avec Play App Signing il entrerait en conflit avec la
+version du Store.

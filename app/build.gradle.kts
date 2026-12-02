@@ -19,6 +19,14 @@ if (webClientId.isBlank()) {
     logger.warn("WEB_CLIENT_ID absent de local.properties : la connexion Google échouera (voir README).")
 }
 
+// Clé d'envoi Play Store : lue dans keystore.properties (non versionné, voir keystore.properties.example).
+// Sans ce fichier, la release reste non signée.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasUploadKey = rootProject.file("keystore.properties").exists()
+
 android {
     namespace = "com.familyplanner"
     // compileSdk 37 exigé par les bibliothèques AndroidX actuelles ; targetSdk reste à 36
@@ -34,8 +42,20 @@ android {
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
             // R8 désactivé volontairement : le client Google API repose sur la réflexion,
             // et des règles de conservation incomplètes provoquent des crashs à l'exécution.
             isMinifyEnabled = false
@@ -76,6 +96,20 @@ android {
                 "/META-INF/DEPENDENCIES",
                 "/META-INF/INDEX.LIST"
             )
+        }
+    }
+}
+
+// Écrit « versionName versionCode » de l'AAB dans build/release-version.txt (lu par release.yml).
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val main = variant.outputs.firstOrNull { it.filters.isEmpty() } ?: return@onVariants
+        val name = main.versionName
+        val code = main.versionCode
+        val out = layout.buildDirectory.file("release-version.txt")
+        tasks.register("writeReleaseVersion") {
+            outputs.file(out)
+            doLast { out.get().asFile.writeText("${name.orNull} ${code.orNull}\n") }
         }
     }
 }
