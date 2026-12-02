@@ -31,6 +31,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Licences du SDK Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Fiche fastlane
+        run: bash tools/check_fastlane.sh
       - name: Tests et APK
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - name: Rapport des tests

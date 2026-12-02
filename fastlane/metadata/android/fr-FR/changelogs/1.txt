@@ -1,0 +1,1 @@
+Première version : planning familial partagé via Google Calendar, saisie rapide, multi-sélection, jours fériés, récapitulatif et mode hors ligne.

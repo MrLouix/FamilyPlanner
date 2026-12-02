@@ -1,0 +1,23 @@
+Family planner partage, en famille ou en petite équipe, des calendriers où l'on indique pour chaque jour un type de journée : « Télétravail », « Congé », « Matin travail »… avec une note facultative.
+
+Il n'y a ni serveur ni compte à créer chez nous : tout est stocké dans vos agendas Google Calendar. Vous pouvez donc aussi les consulter dans Google Agenda.
+
+FONCTIONNALITÉS
+• Vue mensuelle : chaque jour est découpé en bandes colorées, une par calendrier, pour voir d'un coup d'œil qui fait quoi.
+• Saisie rapide : touchez un jour pour choisir son type et ajouter une note.
+• Multi-sélection : appui long pour remplir plusieurs jours d'un coup.
+• Types de journée personnalisables : nom, code court et couleur, communs à tous les calendriers ou propres à l'un d'eux.
+• Jours fériés et congés collectifs, avec import des vacances scolaires par zone.
+• Récapitulatif des 7 prochains jours.
+• Mode hors ligne : consultez les derniers jours chargés sans connexion.
+• Droits simples : ce que chaque membre peut modifier correspond exactement aux partages Google Calendar.
+
+CONFIDENTIALITÉ
+Vos données restent dans vos agendas Google. Aucune publicité, aucun outil de statistiques, aucun serveur tiers. L'application accède à Google Calendar uniquement avec votre autorisation, au nom de votre compte.
+
+COMMENT DÉMARRER
+1. Connectez-vous avec votre compte Google.
+2. Créez votre famille, ou rejoignez-en une déjà créée par un proche.
+3. Choisissez vos calendriers et vos types de journée, puis remplissez le planning.
+
+Un compte Google est nécessaire. Application gratuite, sans publicité, au code source ouvert.
