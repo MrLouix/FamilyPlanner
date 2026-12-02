@@ -40,3 +40,6 @@ $RECYCLE.BIN/
 
 # Réglages locaux de Claude Code
 .claude/settings.local.json
+
+# Site GitHub Pages généré
+_site/
