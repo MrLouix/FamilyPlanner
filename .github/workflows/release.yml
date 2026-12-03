@@ -1,0 +1,63 @@
+# Vérifie qu'une version taguée est publiable et prépare sa Release en brouillon.
+# L'AAB signé est fabriqué en local par tools/release.sh : la clé d'envoi ne quitte pas la machine.
+# Aucun artefact n'est envoyé (le fichier final est joint à la Release, pas à Actions).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Vérification et Release en brouillon
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # création de la Release en brouillon
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          validate-wrappers: true
+      - name: Licences du SDK Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Lint, tests et AAB non signé
+        run: ./gradlew :app:lintRelease :app:testReleaseUnitTest :app:bundleRelease :app:writeReleaseVersion --stacktrace
+
+      - name: Fiche fastlane
+        run: bash tools/check_fastlane.sh
+
+      - name: Tag, version et changelogs cohérents
+        run: |
+          read -r name code < app/build/release-version.txt
+          [ "$GITHUB_REF_NAME" = "v$name" ] || { echo "::error::tag $GITHUB_REF_NAME ≠ versionName $name"; exit 1; }
+          for dir in fastlane/metadata/android/*/; do
+            [ -f "${dir}changelogs/$code.txt" ] || { echo "::error::${dir}changelogs/$code.txt manquant"; exit 1; }
+          done
+          echo "CODE=$code" >> "$GITHUB_ENV"
+
+      - name: Release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(mktemp)
+          for lang in fr-FR en-US; do
+            f="fastlane/metadata/android/$lang/changelogs/$CODE.txt"
+            [ -f "$f" ] && { echo "### $lang"; cat "$f"; echo; } >> "$notes"
+          done
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$notes"

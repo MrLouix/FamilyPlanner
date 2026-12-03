@@ -1,0 +1,25 @@
+NOTE: the app is currently available in French only. An English version is coming soon.
+
+Family planner lets a family or a small team share calendars and record a day type for each day: "Working from home", "Day off", "Morning shift"… with an optional note.
+
+There is no server and no account to create with us: everything is stored in your Google Calendar calendars, so you can also view it in Google Calendar.
+
+FEATURES
+• Monthly view: each day is split into coloured bands, one per calendar, so you see at a glance who is doing what.
+• Quick entry: tap a day to pick its type and add a note.
+• Multi-select: long-press to fill several days at once.
+• Customisable day types: name, short code and colour, shared by all calendars or specific to one.
+• Public holidays and shared leave, with school holidays imported by zone.
+• Summary of the next 7 days.
+• Offline mode: browse the latest loaded days without a connection.
+• Simple permissions: what each member can edit matches exactly the Google Calendar sharing settings.
+
+PRIVACY
+Your data stays in your Google calendars. No ads, no analytics, no third-party servers. The app accesses Google Calendar only with your permission, on behalf of your account.
+
+GETTING STARTED
+1. Sign in with your Google account.
+2. Create your family, or join one already created by a relative.
+3. Choose your calendars and day types, then fill in the schedule.
+
+A Google account is required. Free, ad-free and open source.

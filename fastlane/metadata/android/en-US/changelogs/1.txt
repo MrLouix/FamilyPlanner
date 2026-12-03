@@ -1,0 +1,1 @@
+First release: shared family schedule on Google Calendar, quick entry, multi-select, holidays, weekly summary and offline mode. French only for now; English coming soon.
