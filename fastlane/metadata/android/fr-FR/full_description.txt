@@ -21,3 +21,5 @@ COMMENT DÉMARRER
 3. Choisissez vos calendriers et vos types de journée, puis remplissez le planning.
 
 Un compte Google est nécessaire. Application gratuite, sans publicité, au code source ouvert.
+
+L'application est pour l'instant disponible en français uniquement. Une version anglaise arrive prochainement.

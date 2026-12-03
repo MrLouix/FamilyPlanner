@@ -1,3 +1,5 @@
+NOTE: the app is currently available in French only. An English version is coming soon.
+
 Family planner lets a family or a small team share calendars and record a day type for each day: "Working from home", "Day off", "Morning shift"… with an optional note.
 
 There is no server and no account to create with us: everything is stored in your Google Calendar calendars, so you can also view it in Google Calendar.

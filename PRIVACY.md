@@ -36,4 +36,4 @@ L'application s'adresse aux adultes (18 ans et plus).
 
 ## Contact
 
-Pour toute question : **(adresse e-mail de contact à compléter)**.
+Pour toute question : **2ee3m3x0v@mozmail.com**.
