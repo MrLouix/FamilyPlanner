@@ -15,7 +15,7 @@ rédaction) : lancez `./gradlew :app:processReleaseMainManifest` puis ouvrez le 
 
 | Élément | Valeur |
 |---|---|
-| `applicationId` | `com.familyplanner` |
+| `applicationId` | `io.github.mrlouix.familyplanner` (le `namespace` du code reste `com.familyplanner`) |
 | Permissions déclarées | `INTERNET`, `ACCESS_NETWORK_STATE` |
 | Services de premier plan | aucun |
 | Micro, caméra, localisation, contacts, SMS, stockage | aucun |

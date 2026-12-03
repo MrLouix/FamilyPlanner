@@ -63,12 +63,12 @@ class BaselineProfileGenerator {
     }
 
     private companion object {
-        const val PACKAGE = "com.familyplanner"
+        const val PACKAGE = "io.github.mrlouix.familyplanner"
         const val NEXT_MONTH = "Mois suivant"
         const val PREVIOUS_MONTH = "Mois précédent"
         const val SIGN_IN = "Se connecter avec Google"
         // Adresse e-mail affichée hors de l'application (l'application affiche aussi l'adresse)
-        val ACCOUNT = By.pkg(Pattern.compile("^(?!com\\.familyplanner$).*")).text(Pattern.compile(".+@.+\\..+"))
+        val ACCOUNT = By.pkg(Pattern.compile("^(?!${Pattern.quote(PACKAGE)}$).*")).text(Pattern.compile(".+@.+\\..+"))
         val FAMILY = By.pkg(PACKAGE).text(Pattern.compile("Créée par .*|Créateur inconnu"))
         const val TIMEOUT_MS = 60_000L
     }

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://mrlouix.github.io/FamilyPlanner/">Site</a> ·
-  <a href="https://play.google.com/apps/testing/com.familyplanner">Rejoindre la bêta</a> ·
+  <a href="https://play.google.com/apps/testing/io.github.mrlouix.familyplanner">Rejoindre la bêta</a> ·
   <a href="PRIVACY.md">Confidentialité</a> ·
   <a href="LICENSE">Licence MIT</a>
 </p>
@@ -50,7 +50,7 @@ hors ligne), et peu de fonctions, mais fiables.
 
 ## Démarrer
 
-1. **Installer l'application** : [rejoindre la bêta sur Google Play](https://play.google.com/apps/testing/com.familyplanner),
+1. **Installer l'application** : [rejoindre la bêta sur Google Play](https://play.google.com/apps/testing/io.github.mrlouix.familyplanner),
    ou installer un APK ([voir plus bas](#installer-un-apk)). Android 8.0 (API 26) ou plus, avec les
    services Google Play.
 2. **Se connecter** avec son compte Google.
@@ -124,7 +124,7 @@ cette application » (*Paramètres avancés* puis *Accéder à l'application*) e
 à 100 utilisateurs. C'est acceptable pour un usage familial ; la vérification est recommandée pour
 une diffusion sur le Play Store.
 
-**3. Client OAuth « Android »** : type **Android**, avec le nom de package `com.familyplanner` et le
+**3. Client OAuth « Android »** : type **Android**, avec le nom de package `io.github.mrlouix.familyplanner` et le
 SHA-1 de la clé qui signe l'appli. Il faut un client **par clé** :
 
 - **debug** : propre à chaque poste de développement. `./gradlew signingReport` donne la ligne SHA1.
@@ -179,7 +179,7 @@ diffusion large.
 - **Installation** (hors `adb`) : ouvrir l'APK, autoriser la source (*Paramètres → Autoriser cette
   source*), puis *Installer* ; Play Protect peut avertir, choisir *Installer quand même*.
 - **Mise à jour** : réinstaller par-dessus suffit si l'APK est signé avec la même clé (donc produit
-  depuis le même poste). Sinon, désinstaller d'abord (`adb uninstall com.familyplanner`).
+  depuis le même poste). Sinon, désinstaller d'abord (`adb uninstall io.github.mrlouix.familyplanner`).
 
 ### Application de bureau (Windows, macOS, Linux)
 

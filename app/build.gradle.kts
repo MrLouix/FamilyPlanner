@@ -33,7 +33,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.familyplanner"
+        applicationId = "io.github.mrlouix.familyplanner"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
