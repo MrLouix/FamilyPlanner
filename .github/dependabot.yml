@@ -1,0 +1,24 @@
+# Mises à jour automatiques par PR : actions GitHub (SHA épinglés) et dépendances Gradle
+# (catalogue gradle/libs.versions.toml). Hebdomadaire et groupé pour limiter le bruit : chaque PR
+# relance la CI (Android, bureau, installateur Windows).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
