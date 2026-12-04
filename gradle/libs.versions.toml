@@ -1,8 +1,8 @@
 [versions]
 # Build
-agp = "9.4.1"
-kotlin = "2.4.20"
-ksp = "2.3.12"
+agp = "9.5.3"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 
 # AndroidX
 coreKtx = "1.19.1"
@@ -10,7 +10,7 @@ lifecycle = "2.11.0"
 activityCompose = "1.13.0"
 composeBom = "2026.09.00"
 navigationCompose = "2.10.2"
-datastore = "1.2.1"
+datastore = "1.3.0"
 coreSplashscreen = "1.2.0"
 profileinstaller = "1.4.1"
 
@@ -24,20 +24,20 @@ googleid = "1.2.1"
 playServicesAuth = "22.0.0"
 
 # API Google Calendar
-googleApiClientAndroid = "2.9.1"
+googleApiClientAndroid = "2.9.2"
 googleApiServicesCalendar = "v3-rev20260925-2.0.0"
 
 # Kotlin
 kotlinxCoroutines = "1.11.0"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 
 # Application de bureau (module :desktop)
 composeMultiplatform = "1.12.2"
 composeMultiplatformMaterial3 = "1.9.0"
 composeMultiplatformIcons = "1.7.3"
 jetbrainsLifecycle = "2.11.0"
-jetbrainsNavigation = "2.9.2"
-googleApiClient = "2.9.1"
+jetbrainsNavigation = "2.10.0"
+googleApiClient = "2.9.2"
 googleOauthClient = "1.39.0"
 
 # Tests
@@ -45,7 +45,7 @@ junit = "4.13.2"
 
 # Performances : Baseline Profile (module :baselineprofile)
 benchmark = "1.5.0"
-uiautomator = "2.4.0"
+uiautomator = "2.4.1"
 androidxTestJunit = "1.3.0"
 
 [libraries]
