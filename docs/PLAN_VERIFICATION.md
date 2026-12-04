@@ -36,7 +36,8 @@ Chaque correctif s'accompagne d'un test unitaire quand la logique le permet.
      Google), sur lequel on ajoute le compte A ;
    - si possible, un téléphone réel pour B.
 4. **Remise à zéro entre deux campagnes** :
-   - `adb uninstall com.familyplanner` (ou `adb shell pm clear com.familyplanner`) ;
+   - `adb uninstall io.github.mrlouix.familyplanner` (ou
+     `adb shell pm clear io.github.mrlouix.familyplanner`) ;
    - dans Google Agenda (web) du compte A, supprimer les agendas `FamilyPlanner_*` et les
      calendriers de test ;
    - pour retester l'écran de consentement : myaccount.google.com → Sécurité → Applications
@@ -230,9 +231,9 @@ Ensuite, on passe à la réécriture v3, dans cet ordre :
 ## Annexe — Commandes utiles
 
 ```bash
-./gradlew installDebug                          # installer sur l'appareil connecté
-adb shell pm clear com.familyplanner            # effacer les données de l'app
-adb uninstall com.familyplanner                 # désinstaller
-adb shell cmd connectivity airplane-mode enable # mode avion (disable pour revenir)
-adb logcat -b crash                             # derniers crashs
+./gradlew installDebug                             # installer sur l'appareil connecté
+adb shell pm clear io.github.mrlouix.familyplanner # effacer les données de l'app
+adb uninstall io.github.mrlouix.familyplanner      # désinstaller
+adb shell cmd connectivity airplane-mode enable    # mode avion (disable pour revenir)
+adb logcat -b crash                                # derniers crashs
 ```
