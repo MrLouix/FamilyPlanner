@@ -25,7 +25,7 @@ playServicesAuth = "22.0.0"
 
 # API Google Calendar
 googleApiClientAndroid = "2.9.2"
-googleApiServicesCalendar = "v3-rev20260925-2.0.0"
+googleApiServicesCalendar = "v3-rev20260925-2.9.2"
 
 # Kotlin
 kotlinxCoroutines = "1.11.0"
