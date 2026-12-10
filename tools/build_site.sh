@@ -4,7 +4,7 @@
 set -euo pipefail
 out=_site
 rm -rf "$out"; mkdir -p "$out/img/screenshots" "$out/privacy" "$out/en/privacy"
-cp -r site/index.html site/style.css "$out/"
+cp site/index.html site/base.css site/theme.css "$out/"
 cp site/en/index.html "$out/en/"
 fl=fastlane/metadata/android
 cp "$fl/fr-FR/images/icon.png" "$out/img/icon.png"

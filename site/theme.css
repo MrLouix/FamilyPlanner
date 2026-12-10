@@ -1,0 +1,26 @@
+/* Identité de FamilyPlanner : marine et orange. Le socle commun est dans base.css. */
+:root {
+  --hero-from: #0f2644;
+  --hero-to: #1c4478;
+  --accent: #f77f18;
+  --on-accent: #1b1204;
+  --bg: #f4f7fc;
+  --card: #ffffff;
+  --text: #14233b;
+  --muted: #4a5a75;
+  --line: #d9e1ee;
+  --link: #1c4478;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hero-from: #0a1829;
+    --hero-to: #153258;
+    --bg: #0f1b2e;
+    --card: #16263f;
+    --text: #e8eef8;
+    --muted: #a9b8d0;
+    --line: #27406a;
+    --link: #ffa24d;
+  }
+}
