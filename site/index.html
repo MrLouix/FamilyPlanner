@@ -2,85 +2,105 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Preuve de propriété (Search Console) exigée par la validation OAuth de Google : ne pas retirer -->
 <meta name="google-site-verification" content="GAaEaKgw6TPjhHpfPbDPzataNIpmSrgk6QNMH9VLy-o">
 <title>Family planner</title>
 <meta name="description" content="Le planning de la famille : qui télétravaille, qui est en congé, jour par jour, dans Google Agenda.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f2644">
 <link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="alternate" hreflang="fr" href="./">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<div class="hero">
-<div class="wrap">
-<header class="top">
-  <a class="brand" href="./"><img src="img/icon.png" alt="">Family planner</a>
-  <a class="lang" href="en/" hreflang="en">English</a>
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="topbar" aria-label="Langue">
+      <a class="brand" href="./"><img src="img/icon.png" alt="" width="40" height="40">Family planner</a>
+      <a class="lang" href="en/" hreflang="en" lang="en">English</a>
+    </nav>
+    <div class="hero-body">
+      <div>
+        <h1>Le planning de la famille, en un coup d'œil</h1>
+        <p class="lead">Télétravail, congés, matinées : qui fait quoi, jour par jour. Tout est rangé dans vos agendas Google.</p>
+        <div class="actions">
+          <a class="button" href="https://play.google.com/apps/testing/io.github.mrlouix.familyplanner">Rejoindre la bêta</a>
+          <a class="button button-secondary" href="https://github.com/MrLouix/FamilyPlanner">Voir le projet sur GitHub</a>
+        </div>
+        <p class="status">Bêta fermée sur Google Play. Inscrivez-vous avec le compte Google que vous utiliserez dans l'appli ; l'accès est ouvert aux adresses de la liste de testeurs. L'application est pour l'instant disponible en français uniquement.</p>
+      </div>
+      <figure class="phone">
+        <img src="img/screenshots/2.png" width="1080" height="2160" alt="Vue mensuelle">
+      </figure>
+    </div>
+  </div>
 </header>
-<div class="grid">
-  <div>
-    <h1>Le planning de la famille, en un coup d'œil</h1>
-    <div class="bar"></div>
-    <p class="lead">Télétravail, congés, matinées : qui fait quoi, jour par jour. Tout est rangé dans vos agendas Google.</p>
-    <a class="cta" href="https://play.google.com/apps/testing/io.github.mrlouix.familyplanner">Rejoindre la bêta</a>
-    <p class="note">Bêta fermée sur Google Play. Inscrivez-vous avec le compte Google que vous utiliserez dans l'appli ; l'accès est ouvert aux adresses de la liste de testeurs.</p>
-  </div>
-  <div class="logo"><img src="img/icon.png" alt="Family planner"></div>
-</div>
-</div>
-</div>
 
-<main>
-<section class="wrap">
-  <h2>Ce que fait l'appli</h2>
-  <p class="sub">Peu de fonctions, mais fiables : le planning de la famille, rien de plus.</p>
-  <div class="features">
-    <div class="feature"><h3>Vue mensuelle</h3><p>Chaque jour est découpé en bandes colorées, une par calendrier : on voit d'un coup d'œil qui fait quoi.</p></div>
-    <div class="feature"><h3>Saisie rapide</h3><p>Touchez un jour, choisissez le type de journée, ajoutez une note. Un appui long remplit plusieurs jours d'un coup.</p></div>
-    <div class="feature"><h3>Types de journée libres</h3><p>Nom, code court et couleur, communs à tous les calendriers ou propres à l'un d'eux.</p></div>
-    <div class="feature"><h3>Fériés et vacances</h3><p>Jours fériés, congés collectifs et vacances scolaires par zone.</p></div>
-    <div class="feature"><h3>Hors ligne</h3><p>Consultez les derniers jours chargés sans connexion.</p></div>
-    <div class="feature"><h3>Vos données chez Google</h3><p>Ni serveur, ni publicité, ni statistiques. Les droits suivent les partages Google Agenda.</p></div>
-  </div>
-</section>
+<main id="contenu">
+  <section>
+    <div class="wrap">
+      <h2>La vue mensuelle</h2>
+      <p class="intro">Chaque jour est découpé en bandes colorées, une par calendrier : on voit d'un coup d'œil qui fait quoi.</p>
+      <ul class="facts"><li>Touchez un jour, choisissez le type de journée, ajoutez une note.</li><li>Un appui long remplit plusieurs jours d'un coup.</li><li>Consultez les derniers jours chargés sans connexion.</li><li>Les droits suivent les partages Google Agenda.</li></ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <h2>En images</h2>
-  <div class="shots">
-    <img src="img/screenshots/1.png" alt="Connexion" loading="lazy">
-    <img src="img/screenshots/2.png" alt="Vue mensuelle" loading="lazy">
-    <img src="img/screenshots/3.png" alt="Saisie du jour" loading="lazy">
-    <img src="img/screenshots/4.png" alt="7 prochains jours" loading="lazy">
-  </div>
-  
-</section>
+  <section>
+    <div class="wrap">
+      <h2>En images</h2>
+      <ul class="gallery">
+      <li><figure><img src="img/screenshots/1.png" alt="Connexion" loading="lazy"></figure></li>
+      <li><figure><img src="img/screenshots/2.png" alt="Vue mensuelle" loading="lazy"></figure></li>
+      <li><figure><img src="img/screenshots/3.png" alt="Saisie du jour" loading="lazy"></figure></li>
+      <li><figure><img src="img/screenshots/4.png" alt="7 prochains jours" loading="lazy"></figure></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <h2>Pour démarrer</h2>
-  <ol class="steps">
-    <li>Rejoignez la bêta et installez l'appli depuis Google Play.</li>
-    <li>Connectez-vous avec votre compte Google.</li>
-    <li>Créez votre famille, ou rejoignez-en une déjà créée par un proche.</li>
-  </ol>
-</section>
+  <section>
+    <div class="wrap">
+      <h2>Et aussi</h2>
+      <ul class="features">
+      <li><h3>Types de journée libres</h3><p>Nom, code court et couleur, communs à tous les calendriers ou propres à l'un d'eux.</p></li>
+      <li><h3>Fériés et vacances</h3><p>Jours fériés, congés collectifs et vacances scolaires par zone.</p></li>
+      <li><h3>Peu de fonctions, mais fiables</h3><p>Le planning de la famille, rien de plus.</p></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <div class="soon">
-    <strong>Version anglaise prochainement.</strong>
-    L'application est pour l'instant disponible en français uniquement.
-  </div>
-</section>
+  <section>
+    <div class="wrap">
+      <h2>Pour démarrer</h2>
+      <ol class="start"><li>Rejoignez la bêta et installez l'appli depuis Google Play.</li><li>Connectez-vous avec votre compte Google.</li><li>Créez votre famille, ou rejoignez-en une déjà créée par un proche.</li></ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap pair">
+      <div>
+        <h2>Vos données chez Google</h2>
+        <ul><li>Ni serveur, ni publicité, ni statistiques.</li><li>Vos plannings restent dans vos agendas Google.</li></ul>
+        <p><a href="privacy/">Lire la politique de confidentialité</a></p>
+      </div>
+      <div>
+        <h2>Libre et ouvert</h2>
+        <ul><li>Application gratuite, sans publicité.</li><li>Le code source est publié sous licence MIT.</li></ul>
+        <p><a href="https://github.com/MrLouix/FamilyPlanner">Voir le code source</a></p>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
-<div class="wrap">
-  <div class="links">
-    <a href="https://github.com/MrLouix/FamilyPlanner">Code source</a>
-    <a href="https://github.com/MrLouix/FamilyPlanner/blob/main/LICENSE">Licence</a>
-    <a href="privacy/">Confidentialité</a>
+  <div class="wrap">
+    Family planner, application gratuite et libre.
+    <ul><li><a href="https://github.com/MrLouix/FamilyPlanner">Code source</a></li><li><a href="https://github.com/MrLouix/FamilyPlanner/blob/main/LICENSE">Licence</a></li><li><a href="privacy/">Confidentialité</a></li><li><a href="https://github.com/MrLouix/FamilyPlanner/issues">Signaler un problème</a></li><li><a href="en/">English</a></li></ul>
   </div>
-  <p>Application gratuite, sans publicité, au code source ouvert.</p>
-</div>
 </footer>
 </body>
 </html>

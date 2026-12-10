@@ -10,3 +10,7 @@ Pour tout workflow créé ou modifié :
 - Ne pas envoyer d'artefact si le fichier est déjà publié ailleurs (release, registre de paquets).
 - Ne pas envoyer de binaire lourd à chaque push : le limiter à `main`, aux tags ou à `workflow_dispatch` quand c'est possible.
 - Éviter de déclencher deux fois le même travail (`push` et `pull_request` sur la même branche).
+
+## Site GitHub Pages
+
+`site/base.css` est le socle commun des sites FamilyPlanner et Sonorama (boutons, tailles, polices, sections, pied de page) : il est identique dans les deux dépôts, toute modification se reporte dans l'autre. Les couleurs et les composants propres à l'appli vont dans `site/theme.css`. Ordre des sections : bandeau d'accueil, point fort, captures, « Et aussi », « Pour démarrer », vie privée et libre, pied de page.

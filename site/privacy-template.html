@@ -2,15 +2,19 @@
 <html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}}</title>
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="{{ROOT}}img/icon.png">
-<link rel="stylesheet" href="{{ROOT}}style.css">
+<link rel="stylesheet" href="{{ROOT}}base.css">
+<link rel="stylesheet" href="{{ROOT}}theme.css">
 </head>
 <body>
-<div class="hero" style="padding-bottom:12px"><div class="wrap">
-<header class="top"><a class="brand" href="{{HOME}}"><img src="{{ROOT}}img/icon.png" alt="">Family planner</a></header>
-</div></div>
+<header class="hero hero-slim">
+  <div class="wrap">
+    <nav class="topbar"><a class="brand" href="{{HOME}}"><img src="{{ROOT}}img/icon.png" alt="" width="40" height="40">Family planner</a></nav>
+  </div>
+</header>
 <article class="doc">
 {{BODY}}
 </article>

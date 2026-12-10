@@ -2,82 +2,103 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family planner</title>
 <meta name="description" content="Your family schedule: who works from home, who is off, day by day, in Google Calendar.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f2644">
 <link rel="icon" href="../img/icon.png">
-<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="fr" href="../">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../theme.css">
 </head>
 <body>
-<div class="hero">
-<div class="wrap">
-<header class="top">
-  <a class="brand" href="./"><img src="../img/icon.png" alt="">Family planner</a>
-  <a class="lang" href="../" hreflang="fr">Français</a>
+<a class="skip" href="#contenu">Skip to content</a>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="topbar" aria-label="Language">
+      <a class="brand" href="./"><img src="../img/icon.png" alt="" width="40" height="40">Family planner</a>
+      <a class="lang" href="../" hreflang="fr" lang="fr">Français</a>
+    </nav>
+    <div class="hero-body">
+      <div>
+        <h1>Your family schedule at a glance</h1>
+        <p class="lead">Remote days, leave, shifts: who does what, day by day. Everything is stored in your Google calendars.</p>
+        <div class="actions">
+          <a class="button" href="https://play.google.com/apps/testing/io.github.mrlouix.familyplanner">Join the beta</a>
+          <a class="button button-secondary" href="https://github.com/MrLouix/FamilyPlanner">See the project on GitHub</a>
+        </div>
+        <p class="status">Closed beta on Google Play. Sign up with the Google account you will use in the app; access is open to the addresses on the tester list. The app is currently available in French only.</p>
+      </div>
+      <figure class="phone">
+        <img src="../img/screenshots/2.png" width="1080" height="2160" alt="Monthly view">
+      </figure>
+    </div>
+  </div>
 </header>
-<div class="grid">
-  <div>
-    <h1>Your family schedule at a glance</h1>
-    <div class="bar"></div>
-    <p class="lead">Remote days, leave, shifts: who does what, day by day. Everything is stored in your Google calendars.</p>
-    <a class="cta" href="https://play.google.com/apps/testing/io.github.mrlouix.familyplanner">Join the beta</a>
-    <p class="note">Closed beta on Google Play. Sign up with the Google account you will use in the app; access is open to the addresses on the tester list.</p>
-  </div>
-  <div class="logo"><img src="../img/icon.png" alt="Family planner"></div>
-</div>
-</div>
-</div>
 
-<main>
-<section class="wrap">
-  <h2>What it does</h2>
-  <p class="sub">Few features, but reliable: the family schedule, nothing more.</p>
-  <div class="features">
-    <div class="feature"><h3>Monthly view</h3><p>Each day is split into coloured bands, one per calendar: see at a glance who does what.</p></div>
-    <div class="feature"><h3>Quick entry</h3><p>Tap a day, pick the day type, add a note. Long-press to fill several days at once.</p></div>
-    <div class="feature"><h3>Custom day types</h3><p>Name, short code and colour, shared by all calendars or specific to one.</p></div>
-    <div class="feature"><h3>Holidays</h3><p>Public holidays, shared leave and school holidays by zone.</p></div>
-    <div class="feature"><h3>Offline</h3><p>Browse the latest loaded days without a connection.</p></div>
-    <div class="feature"><h3>Your data stays with Google</h3><p>No server, no ads, no analytics. Permissions follow Google Calendar sharing.</p></div>
-  </div>
-</section>
+<main id="contenu">
+  <section>
+    <div class="wrap">
+      <h2>Monthly view</h2>
+      <p class="intro">Each day is split into coloured bands, one per calendar: see at a glance who does what.</p>
+      <ul class="facts"><li>Tap a day, pick the day type, add a note.</li><li>Long-press to fill several days at once.</li><li>Browse the latest loaded days without a connection.</li><li>Permissions follow Google Calendar sharing.</li></ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <h2>Screenshots</h2>
-  <div class="shots">
-    <img src="../img/screenshots/1.png" alt="Sign-in" loading="lazy">
-    <img src="../img/screenshots/2.png" alt="Monthly view" loading="lazy">
-    <img src="../img/screenshots/3.png" alt="Day entry" loading="lazy">
-    <img src="../img/screenshots/4.png" alt="Next 7 days" loading="lazy">
-  </div>
-</section>
+  <section>
+    <div class="wrap">
+      <h2>Screenshots</h2>
+      <ul class="gallery">
+      <li><figure><img src="../img/screenshots/1.png" alt="Sign-in" loading="lazy"></figure></li>
+      <li><figure><img src="../img/screenshots/2.png" alt="Monthly view" loading="lazy"></figure></li>
+      <li><figure><img src="../img/screenshots/3.png" alt="Day entry" loading="lazy"></figure></li>
+      <li><figure><img src="../img/screenshots/4.png" alt="Next 7 days" loading="lazy"></figure></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <h2>Getting started</h2>
-  <ol class="steps">
-    <li>Join the beta and install the app from Google Play.</li>
-    <li>Sign in with your Google account.</li>
-    <li>Create your family, or join one already created by a relative.</li>
-  </ol>
-</section>
+  <section>
+    <div class="wrap">
+      <h2>And also</h2>
+      <ul class="features">
+      <li><h3>Custom day types</h3><p>Name, short code and colour, shared by all calendars or specific to one.</p></li>
+      <li><h3>Holidays</h3><p>Public holidays, shared leave and school holidays by zone.</p></li>
+      <li><h3>Few features, but reliable</h3><p>The family schedule, nothing more.</p></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="wrap">
-  <div class="soon">
-    <strong>English version coming soon.</strong>
-    The app is currently available in French only.
-  </div>
-</section>
+  <section>
+    <div class="wrap">
+      <h2>Getting started</h2>
+      <ol class="start"><li>Join the beta and install the app from Google Play.</li><li>Sign in with your Google account.</li><li>Create your family, or join one already created by a relative.</li></ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap pair">
+      <div>
+        <h2>Your data stays with Google</h2>
+        <ul><li>No server, no ads, no analytics.</li><li>Your schedules stay in your Google calendars.</li></ul>
+        <p><a href="privacy/">Read the privacy policy</a></p>
+      </div>
+      <div>
+        <h2>Free and open</h2>
+        <ul><li>Free app, no ads.</li><li>The source code is published under the MIT licence.</li></ul>
+        <p><a href="https://github.com/MrLouix/FamilyPlanner">See the source code</a></p>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
-<div class="wrap">
-  <div class="links">
-    <a href="https://github.com/MrLouix/FamilyPlanner">Source code</a>
-    <a href="https://github.com/MrLouix/FamilyPlanner/blob/main/LICENSE">Licence</a>
-    <a href="privacy/">Privacy</a>
+  <div class="wrap">
+    Family planner, a free and open-source app.
+    <ul><li><a href="https://github.com/MrLouix/FamilyPlanner">Source code</a></li><li><a href="https://github.com/MrLouix/FamilyPlanner/blob/main/LICENSE">Licence</a></li><li><a href="privacy/">Privacy</a></li><li><a href="https://github.com/MrLouix/FamilyPlanner/issues">Report a problem</a></li><li><a href="../">Français</a></li></ul>
   </div>
-  <p>Free, ad-free, open source.</p>
-</div>
 </footer>
 </body>
 </html>
