@@ -20,6 +20,7 @@ if (webClientId.isBlank()) {
 }
 
 // Clé d'envoi Play Store : lue dans keystore.properties (non versionné, voir keystore.properties.example).
+// Mots de passe absents du fichier : lus dans UPLOAD_STORE_PASSWORD et UPLOAD_KEY_PASSWORD (machine de publication sans mot de passe sur le disque).
 // Sans ce fichier, la release reste non signée.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -46,9 +47,9 @@ android {
         if (hasUploadKey) {
             create("upload") {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+                storePassword = keystoreProperties.getProperty("storePassword")?.takeIf { it.isNotBlank() } ?: System.getenv("UPLOAD_STORE_PASSWORD")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                keyPassword = keystoreProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() } ?: System.getenv("UPLOAD_KEY_PASSWORD")
             }
         }
     }
