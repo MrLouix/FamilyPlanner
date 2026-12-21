@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
+import com.familyplanner.ui.common.AboutDialog
 import com.familyplanner.ui.common.contentColorFor
 import com.familyplanner.ui.common.parseColor
 import androidx.compose.foundation.layout.Column
@@ -107,6 +108,7 @@ fun MonthlyCalendarScreen(
     val snackbar = remember { SnackbarHostState() }
     var showFilter by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     val today = LocalDate.now()
 
     fun monthOf(page: Int): YearMonth = baseMonth.plusMonths((page - CENTER_PAGE).toLong())
@@ -207,6 +209,7 @@ fun MonthlyCalendarScreen(
                             if (!context.offline) {
                                 DropdownMenuItem(text = { Text("Changer de famille") }, onClick = { showAccount = false; onSwitchFamily() })
                             }
+                            DropdownMenuItem(text = { Text("À propos") }, onClick = { showAccount = false; showAbout = true })
                             DropdownMenuItem(text = { Text("Se déconnecter") }, onClick = { showAccount = false; onSignOut() })
                         }
                     }
@@ -276,6 +279,8 @@ fun MonthlyCalendarScreen(
             offline = context.offline
         )
     }
+
+    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
 
     if (showFilter) {
         CalendarFilterDialog(
