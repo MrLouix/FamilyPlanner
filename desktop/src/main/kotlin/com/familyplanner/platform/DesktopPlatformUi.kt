@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.PlatformTextStyle
 import com.familyplanner.AppLog
+import com.familyplanner.desktop.DesktopBuildConfig
 import com.familyplanner.ui.common.INVITATION_SUBJECT
 import com.familyplanner.ui.common.invitationText
 import java.awt.Desktop
@@ -24,6 +25,9 @@ import java.net.URLEncoder
 
 /** Le bureau n'ajoute pas de marge de police : rien à retirer. */
 val NoFontPadding: PlatformTextStyle? = null
+
+/** Version affichée dans « À propos » : celle de l'application de bureau (desktop/build.gradle.kts). */
+val installedVersion: String = DesktopBuildConfig.VERSION
 
 @Composable
 fun currentUiContext(): UiContext = UiContext

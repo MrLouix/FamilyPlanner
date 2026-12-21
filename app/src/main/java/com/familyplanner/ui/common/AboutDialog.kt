@@ -6,11 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import com.familyplanner.BuildConfig
+import com.familyplanner.platform.installedVersion
 
-/** Texte de version : « 1.0.2 (révision 3) », lu dans BuildConfig, donc toujours celui de l'APK installé. */
-fun versionLabel(name: String = BuildConfig.VERSION_NAME, code: Int = BuildConfig.VERSION_CODE): String =
-    "$name (révision $code)"
+/** Texte de version Android : « 1.0.2 (révision 3) ». */
+fun versionLabel(name: String, code: Int): String = "$name (révision $code)"
 
 /** « À propos » : permet de savoir quelle version est installée. */
 @Composable
@@ -21,7 +20,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
         text = {
             Column {
                 Text("Family planner", style = MaterialTheme.typography.titleMedium)
-                Text("Version ${versionLabel()}")
+                Text("Version $installedVersion")
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } }

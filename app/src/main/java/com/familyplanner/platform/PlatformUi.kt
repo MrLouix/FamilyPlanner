@@ -9,8 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
+import com.familyplanner.BuildConfig
 import com.familyplanner.ui.common.INVITATION_SUBJECT
 import com.familyplanner.ui.common.invitationText
+import com.familyplanner.ui.common.versionLabel
 
 /*
  * Écrans : fonctions propres à la plateforme (le module :desktop déclare les mêmes).
@@ -18,6 +20,9 @@ import com.familyplanner.ui.common.invitationText
 
 /** Texte sans marge de police : lettres des bandeaux centrées dans leur hauteur. */
 val NoFontPadding: PlatformTextStyle? = PlatformTextStyle(includeFontPadding = false)
+
+/** Version affichée dans « À propos » : celle de l'APK installé. */
+val installedVersion: String = versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
 
 @Composable
 fun currentUiContext(): UiContext = LocalContext.current
