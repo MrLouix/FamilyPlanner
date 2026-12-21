@@ -19,6 +19,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
+    ignore:
+      # Kotlin 2.5 : Hilt 2.61 ne lit pas ses métadonnées (hiltJavaCompileDebug échoue).
+      # À retirer dès qu'une version de Hilt prend en charge Kotlin 2.5.
+      - dependency-name: 'org.jetbrains.kotlin.*'
+        versions: ['>=2.5.0']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
