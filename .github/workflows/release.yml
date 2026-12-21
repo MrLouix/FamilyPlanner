@@ -36,7 +36,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Lint, tests et AAB non signé
-        run: ./gradlew :app:lintRelease :app:testReleaseUnitTest :app:bundleRelease :app:writeReleaseVersion --stacktrace
+        run: ./gradlew :app:lintRelease :app:testDebugUnitTest :app:bundleRelease :app:writeReleaseVersion --stacktrace
 
       - name: Fiche fastlane
         run: bash tools/check_fastlane.sh
