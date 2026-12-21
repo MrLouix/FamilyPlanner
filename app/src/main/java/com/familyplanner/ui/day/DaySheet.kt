@@ -28,7 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,8 +78,10 @@ fun DaySheet(
     val date = state.date ?: return
     var confirmDiscard by remember { mutableStateOf(false) }
     val dirty by rememberUpdatedState(state.edit?.isDirty == true)
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
+    val sheetState = rememberBottomSheetState(
+        SheetValue.Hidden,
+        // Pleine hauteur ou fermée, sans état intermédiaire (ancien skipPartiallyExpanded = true)
+        setOf(SheetValue.Hidden, SheetValue.Expanded),
         // Fermeture avec une modification non enregistrée : on demande confirmation.
         confirmValueChange = { value -> if (value == SheetValue.Hidden && dirty) { confirmDiscard = true; false } else true }
     )
