@@ -736,7 +736,7 @@ jamais de retour arrière visible ni de divergence entre l'écran et les donnée
 | Sérialisation | kotlinx.serialization (cache JSON). `org.json` n'est pas utilisé. |
 | Préférences locales | DataStore (ID de famille, filtre des calendriers) |
 | Configuration | Le Web Client ID est lu dans `local.properties` (non versionné) et exposé via `BuildConfig.WEB_CLIENT_ID`. Pas de plugin `google-services` ni de `google-services.json`, car l'app n'utilise pas Firebase. |
-| SDK | minSdk 26 (`java.time` natif, sans désucrage), targetSdk 36, compileSdk 37 (exigé par les bibliothèques AndroidX actuelles) |
+| SDK | minSdk 26 (`java.time` natif, sans désucrage), targetSdk 36, compileSdk 37.1 (exigé par les bibliothèques AndroidX actuelles) |
 | Release | R8 désactivé volontairement. Le client Google API repose sur la réflexion, et des règles de conservation incomplètes provoquent des crashs à l'exécution. Pour un APK familial, la taille importe peu. |
 | Tests | JUnit 4 + kotlinx-coroutines-test, avec des fakes plutôt qu'une bibliothèque de mocks |
 

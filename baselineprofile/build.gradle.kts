@@ -10,7 +10,9 @@ plugins {
  */
 android {
     namespace = "com.familyplanner.baselineprofile"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // La génération du profil exige Android 9+ (Android 13+ sans accès root)

@@ -30,8 +30,10 @@ val hasUploadKey = rootProject.file("keystore.properties").exists()
 
 android {
     namespace = "com.familyplanner"
-    // compileSdk 37 exigé par les bibliothèques AndroidX actuelles ; targetSdk reste à 36
-    compileSdk = 37
+    // compileSdk 37.1 exigé par les bibliothèques AndroidX actuelles ; targetSdk reste à 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.mrlouix.familyplanner"

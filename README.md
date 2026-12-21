@@ -86,7 +86,7 @@ tools/             # contrôle de la fiche, assemblage du site, publication d'un
 |---|---|
 | Android Studio | Version récente compatible avec AGP 9.4 |
 | JDK | 17 ou plus (le JDK embarqué d'Android Studio convient) |
-| Android SDK | Plateforme 37 (compileSdk). Gradle l'installe si les licences sont acceptées. |
+| Android SDK | Plateforme 37.1 (compileSdk). Gradle l'installe si les licences sont acceptées. |
 | Appareil | Android 8.0 (API 26) ou plus, avec les services Google Play |
 
 ### Configuration Google Cloud (une seule fois)
