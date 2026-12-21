@@ -1,0 +1,1 @@
+New "About" screen (account menu) showing the installed version, plus technical updates.

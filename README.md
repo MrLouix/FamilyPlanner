@@ -253,9 +253,22 @@ Sans `keystore.properties`, la release reste non signée.
    `v` + `versionName`).
 4. La CI ([release.yml](.github/workflows/release.yml)) lance lint, tests, AAB non signé, contrôle de la
    fiche et de la cohérence tag / version / changelogs, puis crée une **Release en brouillon**.
-5. Une fois la CI verte, sur votre machine, sur le tag : `tools/release.sh vX.Y.Z` fabrique l'AAB
-   signé et le joint à la Release.
-6. Envoyer l'AAB dans la Play Console. **Le tout premier AAB s'envoie toujours à la main.**
+5. Une fois la CI verte, sur votre machine, sur le tag : `tools/release.sh vX.Y.Z [piste]` fabrique l'AAB
+   signé, vérifie la signature et le joint à la Release.
+6. Si `playServiceAccount` est renseigné dans `keystore.properties`, le script envoie aussi l'AAB et les
+   notes de version sur la piste choisie (`alpha`, le test fermé, par défaut ; `internal`, `beta`,
+   `production`), avec `tools/play_upload.py`. `PLAY_STATUS=draft` crée la version sans la déployer.
+   Sans ce réglage, envoyer l'AAB à la main dans la Play Console.
+   **Le tout premier AAB s'envoie toujours à la main.**
+
+**Envoi automatique (une seule fois)**
+
+1. Créer un compte de service Google Cloud avec l'API *Google Play Android Developer* activée, puis
+   l'inviter dans la Play Console (*Utilisateurs et autorisations*) avec le droit de publier sur les
+   pistes visées pour FamilyPlanner.
+2. Garder sa clé JSON hors du dépôt, avec le `.jks`, et ajouter `playServiceAccount=/chemin/vers/clé.json`
+   dans `keystore.properties`.
+3. `pip install google-auth requests` sur la machine de publication, et `gh` connecté (`gh auth login`).
 
 Aucun APK signé n'est joint à la Release : avec Play App Signing il entrerait en conflit avec la
 version du Store.

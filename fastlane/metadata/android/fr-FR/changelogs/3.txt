@@ -1,0 +1,1 @@
+Nouvel écran « À propos » (menu du compte) pour voir la version installée, et mises à jour techniques.
